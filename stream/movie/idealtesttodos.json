@@ -1,0 +1,45 @@
+{
+  "streams": [
+    {
+      "name": "Ideal • Dublado\nYouTube",
+      "description": "Disney+ Brasil",
+      "title": "Disney+ Brasil",
+      "ytId": "TkmbIPyNSFQ",
+      "behaviorHints": {
+        "bingeGroup": "ideal-dub-Disney+ Brasil-0-single"
+      }
+    },
+    {
+      "name": "Ideal • Dublado\nNavegador",
+      "description": "Disney+ Brasil · Abrir no navegador",
+      "title": "Disney+ Brasil · Abrir no navegador",
+      "externalUrl": "https://www.youtube.com/watch?v=TkmbIPyNSFQ",
+      "behaviorHints": {
+        "bingeGroup": "ideal-dub-Disney+ Brasil-0-single"
+      }
+    },
+    {
+      "name": "Ideal • Legendado\nYouTube",
+      "description": "Disney+ Brasil",
+      "title": "Disney+ Brasil",
+      "ytId": "QUTRrn8G_bc",
+      "behaviorHints": {
+        "bingeGroup": "ideal-leg-Disney+ Brasil-0-single"
+      }
+    },
+    {
+      "name": "Ideal • Legendado\nNavegador",
+      "description": "Disney+ Brasil · Abrir no navegador",
+      "title": "Disney+ Brasil · Abrir no navegador",
+      "externalUrl": "https://www.youtube.com/watch?v=QUTRrn8G_bc",
+      "behaviorHints": {
+        "bingeGroup": "ideal-leg-Disney+ Brasil-0-single"
+      }
+    },
+    {
+      "name": "Ideal • Teste MP4",
+      "description": "Vídeo de teste sem fala • 8 segundos",
+      "url": "https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/assets/teste.mp4"
+    }
+  ]
+}

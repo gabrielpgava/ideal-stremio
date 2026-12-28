@@ -1,0 +1,4 @@
+# Troque o nome abaixo por um domínio apontado para seu servidor.
+stremio.example.org {
+  reverse_proxy 127.0.0.1:7000
+}

@@ -1,0 +1,28 @@
+{
+  "id": "com.idealopposite.stremio.demo.dub",
+  "name": "Ideal • Teste Dublado",
+  "version": "0.1.0",
+  "description": "Escolha o trailer dublado ou legendado no catálogo de teste. A demonstração não consulta provedores pessoais.",
+  "types": [
+    "movie"
+  ],
+  "resources": [
+    "catalog",
+    "meta",
+    "stream"
+  ],
+  "idPrefixes": [
+    "idealtestdub"
+  ],
+  "catalogs": [
+    {
+      "type": "movie",
+      "id": "idealtestdub",
+      "name": "Ideal • Teste de idiomas"
+    }
+  ],
+  "behaviorHints": {
+    "configurable": false,
+    "configurationRequired": false
+  }
+}

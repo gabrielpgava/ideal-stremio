@@ -1,0 +1,73 @@
+const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+
+export function classify(stream) {
+  const text = [stream.name, stream.title, stream.description, stream.behaviorHints?.filename]
+    .filter(s => typeof s === 'string').map(normalize).join('\n').replaceAll('_',' ');
+  const height = [...text.matchAll(/\b(2160|1080|720|576|480|360)p?\b|\b(4k|uhd|8k|4320p?)\b/g)]
+    .reduce((max, m) => Math.max(max, m[1] ? Number(m[1]) : /8k|4320/.test(m[2]) ? 4320 : 2160),0);
+  const sub = /\b(?:legendad[oa]s?|leg|subbed|sub(?:s)?[. -]?pt[. -]?br)\b|\[l\]/.test(text);
+  const dual = /\bdual(?:[ .-]?audio)?\b/.test(text);
+  // A subtitle marker or flag in a subtitle list is not evidence of Brazilian audio.
+  const audio = text.replace(/\b(?:legendas?|subs?|subtitles?|legendad[oa]s?)\b[^\n|]*/g,'');
+  const explicitDub = /\bdublad[oa]s?\b|\[d\]|\b(?:dub|audio)[ .:-]*(?:pt[. -]?br|portugues brasileiro|br)\b/.test(audio);
+  const pt = /\b(?:pt[. -]?br|portugues brasileiro|brazilian portuguese|brazilian)\b|🇧🇷/.test(audio);
+  const dub = explicitDub || (pt && (!sub || dual));
+  const kind = dub ? 'dub' : sub ? 'leg' : 'unknown';
+  return { kind, height, dual };
+}
+
+function identity(s) {
+  if (typeof s.url === 'string' && /^https:\/\//i.test(s.url)) return 'url:' + s.url;
+  if (typeof s.infoHash === 'string' && /^[a-f0-9]{40}$/i.test(s.infoHash))
+    return 'bt:' + s.infoHash.toLowerCase() + ':' + (s.fileIdx ?? 'auto');
+  if (typeof s.ytId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(s.ytId)) return 'yt:' + s.ytId;
+  if (typeof s.externalUrl === 'string' && /^https:\/\//i.test(s.externalUrl)) return 'ext:' + s.externalUrl;
+}
+
+export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGroup=5 }) {
+  const unique = new Map();
+  for (const { label, streams } of batches) {
+    for (const s of streams) {
+      if (!s || typeof s !== 'object') continue;
+      const key = identity(s);
+      if (!key) continue;
+      const info = classify(s);
+      if (info.kind === 'unknown') continue;
+      const old = unique.get(key);
+      // Contradictory labels for the exact same file are not a reliable choice.
+      if (old && old.kind !== info.kind) { old.conflict = true; continue; }
+      if (!old) unique.set(key,{...info, label, s});
+    }
+  }
+  const results = [];
+  for (const kind of ['dub','leg']) {
+    if (mode !== 'todos' && mode !== kind) continue;
+    const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
+      x.height <= ceiling && (allowDual || !x.dual))
+      .sort((a,b) => Number(a.dual) - Number(b.dual) || b.height - a.height);
+    for (const { s, height, dual, label } of group.slice(0,maxPerGroup)) {
+      const language = kind === 'dub' ? 'Dublado' : 'Legendado';
+      const quality = height ? height + 'p' : 'Resolução não informada';
+      const size = Number(s.behaviorHints?.videoSize ?? s._sizeBytes);
+      const description = [label, dual ? 'Dual • selecione a faixa de áudio' : '',
+        size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
+        s.infoHash ? 'P2P' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
+      const item = {name: 'Ideal • ' + language + '\n' + quality, description, title: description};
+      const locator = s.url ? 'url' : s.infoHash ? 'infoHash' : s.ytId ? 'ytId' : 'externalUrl';
+      item[locator] = s[locator];
+      if (locator === 'infoHash') {
+        if (Number.isInteger(s.fileIdx) && s.fileIdx >= 0) item.fileIdx = s.fileIdx;
+        if (Array.isArray(s.sources)) item.sources = s.sources;
+      }
+      if (Array.isArray(s.subtitles)) item.subtitles = s.subtitles;
+      const hints = s.behaviorHints ?? {};
+      item.behaviorHints = {bingeGroup:['ideal',kind,label,height,dual?'dual':'single'].join('-')};
+      for (const k of ['filename','notWebReady','videoSize','videoHash','countryWhitelist']) {
+        if (hints[k] != null) item.behaviorHints[k] = hints[k];
+      }
+      if (s.url && !/\.mp4(?:\?|$)/i.test(s.url)) item.behaviorHints.notWebReady = true;
+      results.push(item);
+    }
+  }
+  return results;
+}

@@ -1,0 +1,14 @@
+{
+  "name": "ideal-stremio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node src/server.mjs",
+    "demo": "node scripts/demo.mjs",
+    "test": "node --test",
+    "check": "node --check scripts/setup.mjs && node --check src/server.mjs && node --check public/configure.js && node --test"
+  }
+}

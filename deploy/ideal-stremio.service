@@ -1,0 +1,30 @@
+[Unit]
+Description=Ideal Stremio
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/ideal-stremio
+LoadCredential=settings:/etc/ideal-stremio/config.local.json
+Environment=CONFIG_PATH=%d/settings
+Environment=HOST=127.0.0.1
+Environment=PORT=7000
+ExecStart=/usr/bin/node /opt/ideal-stremio/src/server.mjs
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=256M
+TasksMax=40
+
+[Install]
+WantedBy=multi-user.target

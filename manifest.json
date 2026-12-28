@@ -1,0 +1,28 @@
+{
+  "id": "com.idealopposite.stremio.demo.todos",
+  "name": "Ideal • Teste de idiomas",
+  "version": "0.1.0",
+  "description": "Escolha o trailer dublado ou legendado no catálogo de teste. A demonstração não consulta provedores pessoais.",
+  "types": [
+    "movie"
+  ],
+  "resources": [
+    "catalog",
+    "meta",
+    "stream"
+  ],
+  "idPrefixes": [
+    "idealtesttodos"
+  ],
+  "catalogs": [
+    {
+      "type": "movie",
+      "id": "idealtesttodos",
+      "name": "Ideal • Teste de idiomas"
+    }
+  ],
+  "behaviorHints": {
+    "configurable": false,
+    "configurationRequired": false
+  }
+}
