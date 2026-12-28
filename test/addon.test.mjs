@@ -110,3 +110,27 @@ test('Rejeita destinos inválidos e não expõe segredos em erros',async t=>{
   const r=await fetch(base+'/'+key+'/dub/720/dual/stream/movie/tt1234567.json');
   assert.equal(r.status,502);assert.doesNotMatch(await r.text(),/segredo/);
 });
+
+test('Ignora fontes ambíguas ou dependentes de cabeçalhos privados',()=>{
+  const sources = [
+    {...dubbed,externalUrl:'https://example.org/'},
+    {...subbed,behaviorHints:{proxyHeaders:{request:{Authorization:'privado'}}}},
+    {...subbed,url:'file:///tmp/video.mp4'}
+  ];
+  assert.deepEqual(select(sources),[]);
+});
+
+test('Respeita as duas formas de codificação dos IDs de séries e não reproduz o vídeo na API',async t=>{
+  const paths=[];
+  const base=await withServer(t,async url=>{
+    paths.push(url.pathname);
+    return Response.json({streams:[dubbed,subbed]});
+  });
+  for(const id of ['tmdb:123:4:5','tmdb%3A123%3A4%3A5']) {
+    const r=await fetch(base+'/'+key+'/todos/1080/dual/stream/series/'+id+'.json');
+    assert.equal(r.status,200);
+    assert.equal((await r.json()).streams.length,2);
+  }
+  assert.equal(paths.length,4);
+  assert.ok(paths.every(p=>p.endsWith('/stream/series/tmdb%3A123%3A4%3A5.json')));
+});

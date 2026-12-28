@@ -17,6 +17,8 @@ export function classify(stream) {
 }
 
 function identity(s) {
+  const fields = ['url','infoHash','externalUrl','ytId'].filter(key => s[key] != null);
+  if (fields.length !== 1) return;
   if (typeof s.url === 'string' && /^https:\/\//i.test(s.url)) return 'url:' + s.url;
   if (typeof s.infoHash === 'string' && /^[a-f0-9]{40}$/i.test(s.infoHash))
     return 'bt:' + s.infoHash.toLowerCase() + ':' + (s.fileIdx ?? 'auto');
@@ -28,7 +30,8 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
   const unique = new Map();
   for (const { label, streams } of batches) {
     for (const s of streams) {
-      if (!s || typeof s !== 'object') continue;
+      if (!s || typeof s !== 'object' || Array.isArray(s)) continue;
+      if (s.url && s.behaviorHints?.proxyHeaders) continue;
       const key = identity(s);
       if (!key) continue;
       const info = classify(s);
@@ -48,7 +51,8 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     for (const { s, height, dual, label } of group.slice(0,maxPerGroup)) {
       const language = kind === 'dub' ? 'Dublado' : 'Legendado';
       const quality = height ? height + 'p' : 'Resolução não informada';
-      const size = Number(s.behaviorHints?.videoSize ?? s._sizeBytes);
+      const bytes = s.behaviorHints?.videoSize ?? s._sizeBytes;
+      const size = ['number','string'].includes(typeof bytes) ? Number(bytes) : 0;
       const description = [label, dual ? 'Dual • selecione a faixa de áudio' : '',
         size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
         s.infoHash ? 'P2P' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
