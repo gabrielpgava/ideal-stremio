@@ -44,3 +44,15 @@ A atualização 177e29a foi aplicada sobre a versão 0.5.1 em produção, preser
 A API devolveu HTTP 200 e as mesmas contagens nas quatro consultas diretas de Dexter T02E03, The Last of Us T01E01, Interestelar e Sintel. Nenhuma dessas respostas continha o campo duplicado, links externos de reprodução ou infoHash.
 
 O MP4 de Sintel exibiu imagem e passou de 00:22 a 00:26. Após avançar, as legendas estavam desligadas. A seleção de Português na opção exclusiva exibiu a fala esperada com acentos em 01:54. Ao sair e reabrir o mesmo cartão, o vídeo retomou em 01:54 com legenda, avançou até 02:01 e voltou à lista ao sair. O teste não incluiu reprodução dos títulos comerciais nem confirmação auditiva de dublagem.
+
+## Dexter Ressurreição T02E03 em português brasileiro
+
+A busca anterior não consultava o [torrent-indexer](https://github.com/felipemarinho97/torrent-indexer). Na amostra por IMDb, um dos 25 anúncios correspondia ao episódio e indicava áudio brasileiro. O TorBox informou vídeo e atalho de internet no pacote. O Ideal recusou o conjunto. O anúncio não comprova dublagem.
+
+A revisão d996004 integra o índice brasileiro para filmes e séries e considera edições de áudio duplo do BitSearch para episódios. A consulta pública do episódio encontrou 14 candidatos no Knaben, sete repetidos no EZTV, um no índice brasileiro e dois novos no BitSearch. Restaram 17 identificadores distintos antes do cache. Esses números variam. A integração não consulta outros addons.
+
+As duas alternativas do BitSearch estavam em cache. Só a de 3,43 GB foi registrada e analisada. A primeira tentativa ficou na tela de carregamento e a consulta HEAD devolveu 503. A API oficial apontava para um [domínio de distribuição do TorBox](https://support.torbox.app/en/articles/13181686-accessing-torbox-with-nextdns) ausente da lista de destinos aceitos. A revisão c55d7dc corrigiu a lista. A VPS passou em 38 testes, com backup e verificação da saúde e do conteúdo instalado. O pacote incluiu a validação de mídia de 6887384. Durante o diagnóstico houve uma pausa temporária da API. A conta voltou ao estado pronto após a verificação. O serviço manteve o manifesto 0.5.1.
+
+- **API** — HEAD 200 com vídeo Matroska. Após a leitura das faixas, a lista do perfil instalado passou a oferecer uma opção dublada de 1080p e duas em inglês. Todas usam tickets do Ideal.
+- **Stremio Desktop 5.1.33** — o cartão de 3,43 GB apareceu como Dublado. A reprodução retomou com imagem e avançou de 51:41 para 51:44. O menu mostrou Português (Brasil) e inglês dos Estados Unidos. Após selecionar a faixa brasileira, recuar dez segundos e retomar, o contador avançou de 51:34 para 51:41. Foi possível ouvir o diálogo em português brasileiro e ler a legenda brasileira completa incorporada. O player também ofereceu a opção de legenda forçada. Retorno à ficha confirmado.
+- **Limites** — teste curto do episódio autorizado. A disponibilidade depende da resposta dos índices e do cache. Sem reprodução de episódios vizinhos ou teste de avanço automático.
