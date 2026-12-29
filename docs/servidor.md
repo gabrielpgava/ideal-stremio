@@ -10,9 +10,9 @@ Abra `/configure` para gerar um UUID. Salve nos favoritos o endereço completo a
 
 Na VPS, cada UUID tem sua própria chave opcional e histórico de análises. O limite de novos registros para análise é de dois por ficha e cinco em 24 horas, somados entre os dois idiomas. A reprodução é independente desse contador. Se você cadastrar a mesma conta em várias configurações, os limites do plano TorBox continuam vinculados à conta. O acesso antigo pelo caminho privado continua funcionando separadamente.
 
-Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Instale o Dublado e volte ao configurador para instalar o Legendado com a mesma resolução e preferência de áudio duplo. Mantenha os dois endereços privados.
+Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Instale o Dublado e volte ao configurador para instalar o Legendado com a mesma resolução e preferência de dual-audio. Mantenha os dois endereços privados.
 
-Cada addon fornece um catálogo de filmes. Depois de conferir os dois, remova apenas o antigo **Ideal • Dublados e legendados** para evitar resultados repetidos. A rota combinada continua disponível para quem preferir uma única instalação. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e áudio duplo valem também para as capas. A chave do TorBox é preservada.
+Cada addon fornece um catálogo de filmes. Depois de conferir os dois, remova apenas o antigo **Ideal • Dublados e legendados** para evitar resultados repetidos. A rota combinada continua disponível para quem preferir uma única instalação. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e dual-audio valem também para as capas. A chave do TorBox é preservada.
 
 Cada catálogo inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
 
@@ -24,13 +24,13 @@ Cada grupo tem até cinco opções do TorBox. Quando há várias, a primeira rec
 
 - **Inglês** indica que os dados da faixa de áudio informam esse idioma.
 - **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.
-- **Áudio duplo provável** indica duas faixas anunciadas. O idioma ainda precisa ser verificado.
+- **Dual-audio provável** indica duas faixas anunciadas. O idioma ainda precisa ser verificado.
 - **Confira o áudio** aparece quando faltam pistas confiáveis. Abra o menu de áudio do Stremio para conferir as opções.
 - **Legenda em português** informa o idioma do texto. A fala pode estar em outro idioma.
 
-A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título em português e o idioma original. O Ideal consulta Knaben, The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Com TorBox, o Ideal também consulta o [índice brasileiro](https://github.com/felipemarinho97/torrent-indexer) por IMDb e pesquisa episódios com áudio duplo no BitSearch. Apenas os metadados entram na busca. Um atalho de internet ou outro arquivo perigoso exclui o pacote inteiro. Uma falha em um índice não bloqueia os demais. A análise das faixas ocorre ao abrir um vídeo do TorBox ou a pedido do administrador. Na próxima consulta, as faixas identificadas têm prioridade sobre o nome do arquivo.
+A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título em português e o idioma original. O Ideal consulta Knaben, The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Com TorBox, o Ideal também consulta o [índice brasileiro](https://github.com/felipemarinho97/torrent-indexer) por IMDb e pesquisa episódios com dual-audio no BitSearch. Apenas os metadados entram na busca. Um atalho de internet ou outro arquivo perigoso exclui o pacote inteiro. Uma falha em um índice não bloqueia os demais. A análise das faixas ocorre ao abrir um vídeo do TorBox ou a pedido do administrador. Na próxima consulta, as faixas identificadas têm prioridade sobre o nome do arquivo.
 
-No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, áudio duplo e transporte, sem guardar histórico familiar.
+No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, dual-audio e transporte, sem guardar histórico familiar.
 
 ### Disponibilidade e segurança
 
@@ -83,7 +83,7 @@ node scripts/setup.mjs
 node src/server.mjs
 ```
 
-Informe uma URL HTTPS de manifesto por linha e termine com Enter em branco. O assistente mostra um endereço local privado. Abra-o no mesmo computador e escolha a resolução máxima e a preferência de áudio duplo. Use **Copiar link** para instalar. Para TVs e outros dispositivos use HTTPS com domínio acessível a eles.
+Informe uma URL HTTPS de manifesto por linha e termine com Enter em branco. O assistente mostra um endereço local privado. Abra-o no mesmo computador e escolha a resolução máxima e a preferência de dual-audio. Use **Copiar link** para instalar. Para TVs e outros dispositivos use HTTPS com domínio acessível a eles.
 
 - A chave no caminho dá acesso ao addon. Mantenha os links gerados e o arquivo `config.local.json` privados. Para trocar as fontes, edite a lista `providers` nesse arquivo e reinicie o serviço. Para revogar links, troque `key` por um valor aleatório novo e reinstale.
 - O filtro usa nome, descrição e nome do arquivo. Identificações incorretas na origem podem aparecer nos resultados. A marcação “Legendado” não verifica as legendas nem força a faixa do player. O filtro oculta idiomas desconhecidos, mantém resoluções desconhecidas identificadas e exibe até cinco entradas diretas por grupo.

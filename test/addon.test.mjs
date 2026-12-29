@@ -31,7 +31,7 @@ test('Legendas e áudio são evidências diferentes',()=>{
   assert.equal(classify({behaviorHints:{filename:'filme.2160p.DUBLADO.mkv'}}).height,2160);
 });
 
-test('Seleciona por grupo, qualidade e áudio duplo sem vazar campos internos',()=>{
+test('Seleciona por grupo, qualidade e dual-audio sem vazar campos internos',()=>{
   const sample=[subbed,dubbed,dubbed,{title:'4K Dublado',url:'https://media.example/4k.mp4'},
     {title:'720p dual PT-BR',url:'https://media.example/dual.mp4'},null,{title:'Dublado',url:'file:///tmp/x'}];
   assert.deepEqual(select(sample).map(i=>i.url),[dubbed.url,'https://media.example/dual.mp4',subbed.url]);

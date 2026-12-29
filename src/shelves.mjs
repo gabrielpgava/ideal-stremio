@@ -70,7 +70,7 @@ export function shelves(request,feature,box) {
         const meta={type:'movie',id:r.id,name:r.name,releaseInfo:r.year,
           poster:'https://images.metahub.space/poster/medium/'+r.id+'/img',
           background:'https://images.metahub.space/background/medium/'+r.id+'/img',
-          description:[r.name+' ('+r.year+')',tag,info.height?info.height+'p':'',info.dual?'Áudio duplo':''].filter(Boolean).join(' • ')};
+          description:[r.name+' ('+r.year+')',tag,info.height?info.height+'p':'',info.dual?'Dual-audio':''].filter(Boolean).join(' • ')};
         metas.set(r.id,meta);
       }
       metas.set(feature.id,{...feature,background:origin+'/cinema.jpg'});

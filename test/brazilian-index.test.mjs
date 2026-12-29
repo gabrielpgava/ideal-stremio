@@ -85,7 +85,7 @@ test('Filme exige ano e título corretos mesmo com o código IMDb exato',async()
   }
 });
 
-test('O áudio duplo exige o título no arquivo e só entra em Dublado após a leitura da faixa',async()=>{
+test('O dual-audio exige o título no arquivo e só entra em Dublado após a leitura da faixa',async()=>{
   const alt='a'.repeat(40);
   const html=(h,title='Blue Garden S02E03 1080p DUAL')=>`<div class="torrent-result-card bg">
     <a data-listed-torrent="1"> www.UIndex.org - ${title} </a>
@@ -96,7 +96,7 @@ test('O áudio duplo exige o título no arquivo e só entra em Dublado após a l
   const s=setup([], [file],bad+html(alt));
   const [unknown]=await s.resolve('series',id,prefs);
   assert.deepEqual(s.ids,[alt]);
-  assert.match(unknown.name,/Áudio duplo provável/);
+  assert.match(unknown.name,/Dual-audio provável/);
   assert.deepEqual(await s.resolve('series',id,{...prefs,mode:'dub'}),[]);
   s.store.store(alt,id,{audio:['en','pt-BR'],subtitles:[]});
   const [br]=await s.resolve('series',id,{...prefs,mode:'dub'});

@@ -66,7 +66,7 @@ function audioCard(s,kind,dual,mode) {
   } else if(audio.length) {
     text=audio[0][0].toUpperCase()+audio[0].slice(1);
   } else {
-    const hint=!tracks&&(s._checkTitle?'Áudio duplo':probableAudio(s));
+    const hint=!tracks&&(s._checkTitle?'Dual-audio':probableAudio(s));
     if(!hint)rank=0;
     text=hint?hint[0].toUpperCase()+hint.slice(1)+' provável':'Confira o áudio';
   }

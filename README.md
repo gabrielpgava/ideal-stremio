@@ -5,7 +5,7 @@ Escolha entre **🎙️ Dublado** e **💬 Legendado** na ficha do filme ou da s
 ## [▶ Abrir configuração do Ideal](https://ideal.188-68-55-35.sslip.io/configure)
 
 1. Abra o link acima. Cada acesso cria uma configuração nova, sem pedir chave. **Salve a página nos favoritos** para voltar à mesma instalação.
-2. Escolha a resolução. A opção de áudio duplo vale para os dois addons.
+2. Escolha a resolução. A opção de dual-audio vale para os dois addons.
 3. Clique em **Instalar Dublado** e confirme no Stremio Web. Volte à aba do Ideal e repita com **Instalar Legendado**.
 
 | Para assistir | Escolha no Stremio |
