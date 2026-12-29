@@ -1,5 +1,7 @@
 # Ideal Stremio
 
+[Documentação local do SDK do Stremio](docs/README.md)
+
 Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Você pode instalar os perfis separados na mesma conta do Stremio. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
 ## Servidor nativo • 0.3.0
