@@ -120,7 +120,7 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     ]) {
       const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Vídeo';
       const size = Number(s.behaviorHints?.videoSize ?? s._sizeBytes);
-      const suggested=accelerated&&fast.length>1&&s===fast[0].s;
+      const suggested=accelerated&&!results.length&&(fast.length>1||s._verified==='dub');
       const info = [suggested?'Sugestão':'',episode,
         size>0&&Number.isFinite(size)?(size/1073741824).toFixed(2).replace('.',',')+' GB':'',
         seeds>=0?seeds+(seeds===1?' fonte':' fontes'):'',

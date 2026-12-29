@@ -14,7 +14,7 @@ Cada catálogo inclui **Sintel (2010)**, do projeto [Durian da Blender Foundatio
 
 ### Como escolher o vídeo
 
-Quando há várias opções do TorBox no mesmo grupo, procure **Sugestão**. O Ideal prioriza faixas identificadas e depois considera a resolução e o número de fontes que compartilham o arquivo. Cada grupo tem até cinco opções do TorBox.
+O destaque **Sugestão** aparece no primeiro cartão do TorBox quando há várias opções no grupo ou a dublagem está confirmada. O Ideal prioriza faixas identificadas e depois considera a resolução e o número de fontes que compartilham o arquivo. Cada grupo tem até cinco opções do TorBox.
 
 - **Inglês** indica que os dados da faixa de áudio informam esse idioma.
 - **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.

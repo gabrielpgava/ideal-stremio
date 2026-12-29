@@ -72,3 +72,14 @@ test('A bandeira, o país da busca e a legenda não definem o áudio',()=>{
   const [card]=withChapters([{description:'T2 E3'}],[{key:'intro',end:190000,source:'IntroDB'}]);
   assert.equal(card.description,'T2 E3\nAbertura até 03:10');
 });
+
+test('Uma dublagem verificada recebe a única sugestão mesmo com várias opções em inglês',()=>{
+  const store=trackStore();
+  const items=['b','c','d'].map(c=>({...entry,infoHash:c.repeat(40)}));
+  for(const x of items)store.store(x.infoHash,id,{audio:['en'],subtitles:[]});
+  store.store(items[2].infoHash,id,{audio:['pt-BR','en'],subtitles:['pt-BR']});
+  const list=streams(items,store).filter(x=>x.url);
+  assert.equal(list.length,3);
+  assert.match(list[0].name,/Dublado/);
+  assert.deepEqual(list.filter(x=>x.description.includes('Sugestão')),[list[0]]);
+});

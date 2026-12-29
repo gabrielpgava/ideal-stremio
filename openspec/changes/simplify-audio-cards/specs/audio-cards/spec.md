@@ -13,3 +13,7 @@ O Ideal SHALL apresentar o idioma em português e separar informações das faix
 #### Scenario: Ordem das opções
 - **WHEN** há várias opções no mesmo grupo
 - **THEN** priorizar faixas identificadas, mantendo resolução, episódio, tamanho e disponibilidade legíveis
+
+#### Scenario: Dublagem confirmada ao lado de opções originais
+- **WHEN** a lista começa com uma edição dublada verificada e há várias opções em inglês
+- **THEN** destacar a edição dublada uma vez e manter as opções em inglês sem destaque
