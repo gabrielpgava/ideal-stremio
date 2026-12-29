@@ -1,3 +1,4 @@
+import {shelves,catalogDefinitions} from './shelves.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -12,7 +13,7 @@ const css = readFileSync(new URL('../public/style.css',import.meta.url));
 const assets=new Map(['cinema.jpg','ideal.png','torbox.js'].map(name=>['/'+name,
   [readFileSync(new URL('../public/'+name,import.meta.url)),name.endsWith('.js')?'text/javascript':name.endsWith('.png')?'image/png':'image/jpeg']]));
 const idFormat = /^(?:tt[0-9]{5,12}|tmdb:[0-9]{1,12})(?::[0-9]{1,4}:[0-9]{1,6})?$/;
-const configRoute = /^\/(todos|dub|leg)\/(480|720|1080|2160)\/(dual|single)\/(manifest\.json|configure\/?|catalog\/movie\/ideal-open\.json|stream\/(movie|series)\/([^/]+)\.json)$/;
+const configRoute = /^\/(todos|dub|leg)\/(480|720|1080|2160)\/(dual|single)\/(manifest\.json|configure\/?|catalog\/movie\/ideal-(?:open|leg)(?:\/[^/]{1,500})?\.json|stream\/(movie|series)\/([^/]+)\.json)$/;
 
 async function readJSON(req) {
   const chunks=[];
@@ -27,7 +28,8 @@ async function readJSON(req) {
 export function app(settings, request = fetch, {directory,owner}={}) {
   const {key,providers,native} = validateSettings(settings);
   const box=native && owner && directory ? torBox({request,directory}) : null;
-  const getStreams = native ? nativeResolver(request,box) : resolver(providers,request);
+  const shelf=native?shelves(request,feature):null;
+  const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -87,18 +89,28 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       if (action === 'manifest.json') {
         const m = manifest(mode,ceiling);
         if (native) {
-          m.version='0.3.0';
+          m.version='0.4.0';
           m.logo=origin+'/ideal.png';
           m.background=origin+'/cinema.jpg';
           m.resources=['catalog',{name:'stream',types:['movie','series'],idPrefixes:['tt']}];
-          m.catalogs=[{type:'movie',id:'ideal-open',name:'Ideal • Teste de idiomas'}];
+          m.catalogs=catalogDefinitions(mode);
           delete m.idPrefixes;
           const language={todos:'Dublado e Legendado em grupos separados',dub:'Áudio em português do Brasil',leg:'Versões legendadas'}[mode];
           m.description=language+'. Filmes e séries até '+(ceiling===2160?'4K':ceiling+'p')+'. TorBox em cache primeiro, depois resolução e seeds. Para testar, abra Sintel (2010).';
         }
         return send(200,m);
       }
-      if (action.startsWith('catalog/')) return native ? send(200,{metas:[{...feature,background:origin+'/cinema.jpg'}]}) : missing();
+      if (action.startsWith('catalog/')) {
+        if(!shelf) return missing();
+        const [, ,catalog,extra]=action.slice(0,-5).split('/');
+        if(!catalogDefinitions(mode).some(c=>c.id===catalog) && catalog!=='ideal-open') return missing();
+        const params=new URLSearchParams(extra||'');
+        const skip=Number(params.get('skip')||0);
+        if(!Number.isInteger(skip)||skip<0) return missing();
+        const kind=catalog==='ideal-leg'||mode==='leg'?'leg':'dub';
+        const metas=await shelf.list(kind,{origin,ceiling,allowDual:dual==='dual',search:params.get('search')||'',skip});
+        return send(200,{metas,cacheMaxAge:metas.length>1?1800:60});
+      }
       let id;
       try { id = decodeURIComponent(encoded); } catch { return missing(); }
       if (!idFormat.test(id) || (type === 'movie' && /:\d+:\d+$/.test(id))) return missing();

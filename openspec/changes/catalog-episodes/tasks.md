@@ -1,0 +1,4 @@
+- [x] Manter o endereço combinado e entregar dois catálogos filtráveis.
+- [x] Adicionar pesquisa brasileira e variantes de identificação do episódio.
+- [x] Validar o episódio no cache antes da oferta de pacotes.
+- [x] Cobrir continuidade e filtros com testes locais.

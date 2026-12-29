@@ -1,4 +1,12 @@
+import {episodeMatch} from './episodes.mjs';
 import {classify} from './filter.mjs';
+
+export function decodeTitle(title) {
+  return String(title??'').slice(0,500).replace(/&#(\d{1,5});/g,(_,n)=>String.fromCharCode(+n))
+    .replace(/&([a-z])(acute|grave|tilde|circ|cedil|uml);/gi,(_,c,tag)=>
+      (c+({acute:'\u0301',grave:'\u0300',tilde:'\u0303',circ:'\u0302',cedil:'\u0327',uml:'\u0308'})[tag.toLowerCase()]).normalize())
+    .replaceAll('&amp;','&').replaceAll('&ordf;','a').replaceAll('&nbsp;',' ').replace(/[\x00-\x1f]/g,' ');
+}
 
 export const sintelPT={id:'sintel-pt',lang:'por',url:'https://durian.blender.org/wp-content/content/subtitles/sintel_pt.srt'};
 const words = s => String(s).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
@@ -19,7 +27,7 @@ export async function get(request,base,params={},format='json') {
   url.search=new URLSearchParams(params).toString();
   const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(2800),
     headers:{accept:format==='rss'?'application/rss+xml, application/xml':'application/json',
-      'user-agent':'IdealStremio/0.3 (https://github.com/gabrielpgava/ideal-stremio)'}});
+      'user-agent':'IdealStremio/0.4 (https://github.com/gabrielpgava/ideal-stremio)'}});
   if (!r.ok) throw Error('Fonte indisponível');
   const raw=await body(r);
   return format==='rss'?raw:JSON.parse(raw);
@@ -51,7 +59,9 @@ export function matches(title,media) {
 function candidate(row,media) {
   if (!row || typeof row.title!=='string' || row.title.length>500 ||
       !/^[a-f0-9]{40}$/i.test(row.hash) || /^0+$/.test(row.hash) ||
-      !Number.isSafeInteger(+row.seeds) || +row.seeds<0 || !matches(row.title,media)) return [];
+      !Number.isSafeInteger(+row.seeds) || +row.seeds<0 ) return [];
+  const match=media.episode?episodeMatch(row.title,media):matches(row.title,media);
+  if(!match) return [];
   const item={title:row.title,infoHash:row.hash.toLowerCase(),_sizeBytes:row.size,
     _seeds:Number(row.seeds),behaviorHints:{filename:row.title}};
   if (media.name==='Sintel' && media.year===2010 && !media.episode &&
@@ -60,7 +70,12 @@ function candidate(row,media) {
     item.subtitles=[sintelPT];
   }
   const info=classify(item);
-  if (info.kind==='unknown') return [];
+  if (match==='pack') item._pack=true;
+  if (info.kind==='unknown') {
+    if(!media.episode||match==='pack'||!row.neutral||info.dual||
+       /\b(?:german|french|francais|italian|ita|spanish|espanol|latino|rus|hindi|vostfr|polish|vff|turkish|dubbed|subbed|hin|tel|tam|multi|deutsch)\b/i.test(row.title)) return [];
+    item._unverified=true;
+  }
   if (info.kind==='leg' && !/\blegendad[oa]s?\b|\bpt[. _-]?br\b|\bleg\b/i.test(item.title)) return [];
   return [item];
 }
@@ -68,18 +83,18 @@ function candidate(row,media) {
 const knaben=async(request,media,name)=>{
   const data=await get(request,'https://api.knaben.org/v2/search',{q:name+' '+(media.episode??media.year),
     c:media.episode?'2000000':'3000000',o:'seeders',s:'100'});
-  return data.hits.filter(x=>x&&!x.unsafe&&!x.xxx).map(x=>({title:x.title,hash:x.hash,seeds:x.seeders,size:x.bytes}));
+  return data.hits.filter(x=>x&&!x.unsafe&&!x.xxx).map(x=>({title:x.title,neutral:true,hash:x.hash,seeds:x.seeders,size:x.bytes}));
 };
-const pirate=async(request,m)=>{
-  const list=await get(request,'https://apibay.org/q.php',{q:m.imdb,cat:200});
-  return list.filter(x=>x&&x.imdb===m.imdb&&/^2\d\d$/.test(x.category))
-    .map(x=>({title:x.name,hash:x.info_hash,seeds:x.seeders,size:x.size}));
+const pirate=async(request,m,term)=>{
+  const list=await get(request,'https://apibay.org/q.php',{q:term??m.imdb,cat:200});
+  return list.filter(x=>x&&(x.imdb===m.imdb || (term && (!x.imdb||x.imdb==='0')))&&/^2\d\d$/.test(x.category))
+    .map(x=>({title:decodeTitle(x.name),hash:x.info_hash,seeds:x.seeders,size:x.size}));
 };
 const eztv=async(request,m)=>{
   const data=await get(request,'https://eztvx.to/api/get-torrents',{imdb_id:m.imdb.slice(2),limit:100});
   return (data.torrents??[]).filter(x=>x&&+x.imdb_id===+m.imdb.slice(2)&&
     +x.season===m.season&&+x.episode===m.number)
-    .map(x=>({title:x.title,hash:x.hash,seeds:x.seeds,size:x.size_bytes}));
+    .map(x=>({title:x.title,neutral:true,hash:x.hash,seeds:x.seeds,size:x.size_bytes}));
 };
 const yts=async(request,m)=>{
   const data=await get(request,'https://yts.pw/api/v2/list_movies.json',{query_term:m.imdb});
@@ -105,6 +120,14 @@ export async function indexes(request,m) {
   const providers=[['Knaben',()=>knaben(request,m,m.name)],['The Pirate Bay',()=>pirate(request,m)],
     m.episode?['EZTV',()=>eztv(request,m)]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
   const br=m.aliases?.find(name=>words(name)!==words(m.name));
+  if(m.imdb!=='tt1727587') {
+    const pt=(br??m.name).replace(/[:!?]/g,'').trim();
+    providers.push(['The Pirate Bay BR',()=>pirate(request,m,pt+' Dublado')]);
+    if(m.episode) {
+      providers.push(['The Pirate Bay PT',()=>pirate(request,m,pt+' Legendado')]);
+      if(br) providers.push(['The Pirate Bay BR',()=>pirate(request,m,m.name.replace(/:/g,'')+' Dublado')]);
+    }
+  }
   if(br) providers.unshift(['Knaben BR',()=>knaben(request,m,br)]);
   const results=await Promise.allSettled(providers.map(async ([label,run])=>({
     label,streams:(await run()).slice(0,150).flatMap(row=>candidate(row,m))

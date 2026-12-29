@@ -1,5 +1,5 @@
 // Native provider: keep all discovery independent of other Stremio addons.
-import { selectStreams } from './filter.mjs';
+import { classify,selectStreams } from './filter.mjs';
 import {get,localized,indexes,sintelPT} from './indexes.mjs';
 export {matches} from './indexes.mjs';
 
@@ -20,6 +20,8 @@ export async function resolveTitle(request,type,id) {
   ]);
   const entry=result.d?.find(x=>x.id===imdb);
   if (!entry?.l || !Number.isInteger(entry.y) || entry.l.length>185) return null;
+  const translations={tt33043892:'Dexter: Ressurreição',tt0111161:'Um Sonho de Liberdade'};
+  if(translations[imdb]) aliases.unshift(translations[imdb]);
   const item={name:entry.l,year:entry.y,imdb,aliases};
   if(type==='series') Object.assign(item,{season:+season,number:+episode,
     episode:'S'+String(+season).padStart(2,'0')+'E'+String(+episode).padStart(2,'0')});
@@ -44,7 +46,7 @@ function openFilm() {
   ];
 }
 
-export function nativeResolver(request=fetch,torbox) {
+export function nativeResolver(request=fetch,torbox,shelf) {
   const cache=new Map(), pending=new Map();
   async function fetchBatches(type,id) {
     const media = await resolveTitle(request,type,id);
@@ -68,16 +70,39 @@ export function nativeResolver(request=fetch,torbox) {
   return async (type,id,options)=>{
     const fixed = type==='movie' && id===feature.id ? openFilm() : [];
     if (fixed.length && options.ceiling<872) fixed.shift();
+    if(type==='movie'&&shelf) {
+      const streams=shelf.streams(id);
+      if(streams.length) fixed.push({label:'The Pirate Bay',streams});
+    }
+    options={...options,episodes:type==='series'};
     let dynamic;
     try { dynamic=await lookup(type,id); }
     catch(err) { if (!fixed.length) throw err; dynamic=[]; }
-    const batches=[...fixed,...dynamic];
+    let batches=[...fixed,...dynamic];
     if (!torbox) return selectStreams(batches,options);
+    if(type==='series') {
+      const inspect=batches.flatMap(b=>b.streams.filter(x=>x._pack||x._unverified));
+      if(inspect.length) {
+        const files=await torbox.inspect(inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack))
+          .map(x=>x.infoHash),id);
+        batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
+          const f=files.get(s.infoHash);
+          if(!f) return s._pack?[]:[s];
+          const name=f.short_name??f.name??f.filename;
+          const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
+          if(s._unverified&&classify(item).kind!=='unknown') {
+            if(classify(item).kind==='leg'&&!/legendad|pt[. _-]?br/i.test(name)) return [s];
+            delete item._unverified;
+          }
+          return [item];
+        })}));
+      }
+    }
     const possible=selectStreams(batches,{...options,includeZero:true,maxPerGroup:40});
     const hashes=possible.filter(s=>s.infoHash).map(s=>s.infoHash);
     const cached=await torbox.cached(hashes);
     return selectStreams(batches,{...options,cached,
-      playback:hash=>torbox.ticket(hash,id,options.origin)});
+      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict)});
 
   };
 }

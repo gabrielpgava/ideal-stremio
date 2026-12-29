@@ -26,7 +26,7 @@ test('A fonte nativa funciona sem manifestos de terceiros',async t=>{
   const {streams}=await (await fetch(base+'stream/movie/'+feature.id+'.json')).json();
   assert.ok(streams.some(s=>s.name.includes('Dublado')));
   assert.ok(streams.some(s=>s.name.includes('Legendado') && s.subtitles?.[0].lang==='por'));
-  assert.deepEqual(visited,['api.knaben.org','apibay.org','yts.pw','nyaa.si']);
+  assert.deepEqual(visited,['apibay.org','api.knaben.org','apibay.org','yts.pw','nyaa.si']);
   assert.equal((await fetch(base.replace(key,'other')+'manifest.json')).status,404);
 });
 
@@ -55,7 +55,7 @@ test('Busca própria consulta apenas metadados e índice direto e reusa resultad
   const result=await resolve('series','tt1000000:2:3',prefs);
   assert.equal(result.length,2);
   assert.equal((await resolve('series','tt1000000:2:3',{...prefs,mode:'leg'})).length,1);
-  assert.deepEqual(calls,['v3.sg.media-imdb.com','query.wikidata.org','api.knaben.org','apibay.org','eztvx.to','nyaa.si']);
+  assert.deepEqual(calls,['v3.sg.media-imdb.com','query.wikidata.org','api.knaben.org','apibay.org','eztvx.to','nyaa.si','apibay.org','apibay.org']);
 });
 
 test('A opção de teste obedece ao teto de resolução',async ()=>{

@@ -26,7 +26,7 @@ function identity(s) {
   if (typeof s.externalUrl === 'string' && /^https:\/\//i.test(s.externalUrl)) return 'ext:' + s.externalUrl;
 }
 
-export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGroup=5, includeZero=false, cached=new Set(), playback }) {
+export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGroup=5, includeZero=false, cached=new Set(), playback, episodes=false }) {
   const unique = new Map();
   for (const { label, streams } of batches) {
     for (const s of streams) {
@@ -35,7 +35,7 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
       const key = identity(s);
       if (!key) continue;
       const info = classify(s);
-      if (info.kind === 'unknown') continue;
+      if(info.kind==='unknown' && !(episodes && s._unverified)) continue;
       const old = unique.get(key);
       // Contradictory labels for the exact same file are not a reliable choice.
       if (old && old.kind !== info.kind) { old.conflict = true; continue; }
@@ -50,21 +50,22 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     }
   }
   const results = [];
-  for (const kind of ['dub','leg']) {
+  for (const kind of ['dub','leg','unknown']) {
+    if(kind==='unknown'&&(!episodes||results.length)) continue;
     if (mode !== 'todos' && mode !== kind) continue;
     const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
       x.height <= ceiling && (allowDual || !x.dual))
       .sort((a,b)=>b.height-a.height || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
     const fast=group.filter(x=>x.s.infoHash && cached.has(x.s.infoHash)).slice(0,maxPerGroup);
-    const direct=group.filter(x=>includeZero||x.seeds!==0).slice(0,maxPerGroup);
+    const direct=group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup);
     for (const { s,height,dual,label,seeds,accelerated } of [
       ...fast.map(x=>({...x,accelerated:true})),...direct
     ]) {
-      const language = kind === 'dub' ? 'Dublado' : 'Legendado';
+      const language = kind === 'dub' ? 'Dublado' : kind==='leg'?'Legendado':'Idioma não confirmado';
       const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Resolução não informada';
       const bytes = s.behaviorHints?.videoSize ?? s._sizeBytes;
       const size = ['number','string'].includes(typeof bytes) ? Number(bytes) : 0;
-      const description = [accelerated?'TorBox • Em cache':s.infoHash?'P2P':'',label, dual ? 'Dual • selecione a faixa de áudio' : '',
+      const description = [kind==='unknown'?'Confira áudio e legendas no player':'',accelerated?'TorBox • Em cache':s.infoHash?'P2P':'',label, dual ? 'Dual • selecione a faixa de áudio' : '',
         size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
         seeds>=0 ? seeds+' seed'+(seeds===1?'':'s'):'', s.ytId ? 'YouTube' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
       const item = {name: 'Ideal • ' + language + '\n' + quality, description, title: description};
@@ -85,11 +86,16 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
         delete item.infoHash;
         delete item.fileIdx;
         delete item.sources;
-        item.url=playback(s.infoHash);
+        item.url=playback(s.infoHash,!!s._pack);
         item.name+=' • TorBox';
         item.behaviorHints.bingeGroup+='-torbox';
         item.behaviorHints.notWebReady=true;
       }
+      if(episodes&&kind!=='unknown') {
+        item.behaviorHints.bingeGroup=['ideal',kind,height,dual?'dual':'single',
+          accelerated?'torbox':locator].join('-');
+      }
+      if(episodes&&kind==='unknown') delete item.behaviorHints.bingeGroup;
       results.push(item);
     }
   }

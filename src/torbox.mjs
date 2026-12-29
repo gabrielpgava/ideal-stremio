@@ -9,19 +9,11 @@ const idOK=n=>Number.isSafeInteger(n)&&n>=0;
 const validKey=s=>typeof s==='string'&&/^[\w.~-]{16,256}$/.test(s);
 const emptyHash='0'.repeat(40);
 
-function video(files,id) {
-  const [,season,episode]=id.split(':');
-  const candidates=(files??[]).filter(f=>{
-    const name=String(f.short_name??f.name).split('/').pop();
-    if(!idOK(f.id)||!/\.(?:mkv|mp4|avi|m4v|webm|mov|ts)$/i.test(name)||
-       /(?:^|[ ._-])(?:sample|trailer|extras?|bonus)(?:[ ._-]|$)/i.test(name)) return false;
-    const tags=[...name.matchAll(/s(\d+)e(\d+)|(\d+)x(\d+)/ig)];
-    if(!season) return !tags.length;
-    if(!tags.length) return files.length===1;
-    return tags.length===1&&+(tags[0][1]??tags[0][3])===+season&&+(tags[0][2]??tags[0][4])===+episode;
-  });
-  if (candidates.length!==1) throw miss;
-  return candidates[0].id;
+import {episodeFile} from './episodes.mjs';
+function video(files,id,strict) {
+  const file=episodeFile(files,id,strict);
+  if(!file||!idOK(file.id)) throw miss;
+  return file.id;
 }
 
 // The only state shared across requests is private to this installation.
@@ -85,10 +77,14 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       pause('api',2*minute);
     throw miss;
   }
-  async function query(rev,hashes) {
-    const data=await api(rev,'torrents/checkcached',{hash:hashes.join(','),format:'list',list_files:'false'});
+  async function query(rev,hashes,withFiles=false) {
+    const data=await api(rev,'torrents/checkcached',{hash:hashes.join(','),format:'list',list_files:String(withFiles)});
     guard(rev);
     if(!data||typeof data!=='object') {pause('api',2*minute);throw miss;}
+    if(withFiles) {
+      const items=Array.isArray(data)?data:Object.entries(data).map(([hash,x])=>({...x,hash}));
+      return items.filter(x=>x?.hash&&hashes.includes(x.hash.toLowerCase()));
+    }
     const found=Array.isArray(data)?data.map(x=>typeof x==='string'?x:x?.hash):Object.keys(data).filter(h=>data[h]);
     return new Set(found.map(h=>String(h).toLowerCase()).filter(h=>hashes.includes(h)));
   }
@@ -144,10 +140,22 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const result=await pending.get(k);
     return verifiedUntil>clock()?result:new Set();
   }
-  function ticket(hash,id,origin) {
+  async function inspect(hashes,id) {
+    const found=new Map();
+    const ids=[...new Set(hashes)].slice(0,24);
+    if(!ids.length||!await verify()) return found;
+    try {
+      for(const item of await query(revision,ids,true)){
+        const file=episodeFile(item.files,id,true);
+        if(file) found.set(item.hash.toLowerCase(),file);
+      }
+    } catch {return new Map();}
+    return found;
+  }
+  function ticket(hash,id,origin,strict=false) {
     const ref=randomBytes(24).toString('hex');
     if(tickets.size>=1024) tickets.delete(tickets.keys().next().value);
-    tickets.set(ref,{hash,id,until:clock()+2*60*minute});
+    tickets.set(ref,{hash,id,strict,until:clock()+2*60*minute});
     return origin+'/play/'+ref;
   }
   async function resolve(entry,rev) {
@@ -165,7 +173,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(!idOK(tid)||!tid) throw miss;
     if(!torrent?.files) torrent=await api(rev,'torrents/myitem',{id:tid,bypass_cache:true,files:true});
     if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false) throw miss;
-    const file=video(torrent.files,id);
+    const file=video(torrent.files,id,entry.strict);
     const target=await api(rev,'torrents/requestdl',{torrent_id:tid,file_id:file,redirect:false});
     guard(rev);
     const cdn=new URL(target);
@@ -183,5 +191,5 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     }).catch(()=>null).finally(()=>{delete entry.work;});
     return entry.work;
   }
-  return {configure,status,cached,ticket,play};
+  return {configure,status,cached,inspect,ticket,play};
 }
