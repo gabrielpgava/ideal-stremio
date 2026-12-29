@@ -47,7 +47,7 @@ function openFilm() {
   ];
 }
 
-export function nativeResolver(request=fetch,torbox,shelf) {
+export function nativeResolver(request=fetch,torbox,shelf,popular) {
   const cache=new Map(), pending=new Map(), series=new Map();
   // Cache only shared metadata. Episode matching and TorBox file checks run for each id.
   function shared(imdb){
@@ -77,7 +77,15 @@ export function nativeResolver(request=fetch,torbox,shelf) {
   }
   function lookup(type,id,mode) {
     const key = type+'/'+id;
-    const cached=cache.get(key);
+    let cached=cache.get(key);
+    if(torbox&&mode&&!cached){
+      const ready=popular?.(key);
+      if(ready){
+        if(cache.size>=96)cache.delete(cache.keys().next().value);
+        cached={...ready,until:Math.min(ready.valid,Date.now()+600000),empty:new Set()};
+        cache.set(key,cached);
+      }
+    }
     if (cached?.until>Date.now()) return cached.batches;
     const previous=cached?.valid>Date.now()?cached.batches:null;
     if (!pending.has(key)) {
@@ -235,6 +243,10 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     }
     return result;
   }
+  resolve.preparePublic=async(type,id)=>{
+    if(pending.size>=2||warming)return;
+    return lookup(type,id);
+  };
   resolve.warm=warm;
   resolve.prepareSeries=prepareSeries;
   return resolve;

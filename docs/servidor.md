@@ -56,6 +56,14 @@ O servidor verifica até 96 candidatos distintos por ficha em quatro lotes de at
 
 No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, dual-audio e transporte, sem guardar histórico familiar.
 
+### Populares em segundo plano
+
+O servidor nativo com systemd começa a preparar os populares cinco segundos após iniciar. A cada 20 minutos, consulta os catálogos públicos de [filmes](https://cinemeta-catalogs.strem.io/top/catalog/movie/top.json) e [séries](https://cinemeta-catalogs.strem.io/top/catalog/series/top.json) do Cinemeta para escolher até dez filmes e cinco séries pela ordem exibida. A seleção reflete a popularidade no catálogo, sem usar o histórico de ninguém.
+
+O Ideal busca as fontes nos próprios índices, alternando filmes e episódios recentes. Prepara também o primeiro episódio regular de cada série. Há uma espera de 20 segundos entre trabalhos. Se a fila de pesquisas estiver ocupada, o serviço deixa o título para outra oportunidade. Os resultados públicos ficam em memória por até 45 minutos. A tarefa recomeça automaticamente após reiniciar o servidor.
+
+Ao abrir a ficha, o Ideal ainda confere o cache, os arquivos e as faixas disponíveis na instalação. A tarefa de populares não acessa contas, consome vagas de análise ou cria links de reprodução. Para acompanhar os ciclos, execute `journalctl -u ideal-stremio -g 'Populares:' -n 10 --no-pager`.
+
 ### Antecipação de episódios
 
 Quando o Stremio solicita as fontes de um episódio nos dois addons, o Ideal reutiliza os anúncios da série por até dez minutos. A capa em um catálogo de terceiros não gera um aviso ao Ideal. O calendário de episódios regulares já lançados vem do [TVmaze](https://www.tvmaze.com/api), sob licença [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/). O servidor confere o IMDb antes de usar a ordem dos episódios.

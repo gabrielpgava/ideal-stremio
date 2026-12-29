@@ -1,4 +1,5 @@
 import {pipeline} from 'node:stream/promises';
+import {popularService} from './popular.mjs';
 import {segmentService,withChapters} from './segments.mjs';
 import {shelves,catalogDefinitions} from './shelves.mjs';
 import { createServer } from 'node:http';
@@ -30,12 +31,13 @@ async function readJSON(req) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-export function app(settings, request = fetch, {directory,owner}={}) {
+export function app(settings, request = fetch, {directory,owner,popular=false}={}) {
   const {key,providers,native} = validateSettings(settings);
   const segments=segmentService(request);
+  let worker;
   function runtime(box) {
     const shelf=native?shelves(request,feature,box):null;
-    const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
+    const getStreams = native ? nativeResolver(request,box,shelf,key=>worker?.read(key)) : resolver(providers,request);
     const requests=new Map();
     // Only paired stream GETs from the split installation can start a background check.
     function paired(req,type,id,mode,max,dual){
@@ -76,7 +78,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
     installations.set(id,current);
     return current;
   }
-  return createServer(async (req, res) => {
+  const server=createServer(async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -220,6 +222,12 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       send(502,{streams:[],cacheMaxAge:0,error:'Fontes temporariamente indisponíveis'});
     }
   });
+  if(popular&&primary.box){
+    worker=popularService(request,primary.getStreams.preparePublic,segments);
+    server.once('listening',worker.start);
+    server.once('close',worker.stop);
+  }
+  return server;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -227,7 +235,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const cfg = JSON.parse(readFileSync(process.env.CONFIG_PATH || 'config.local.json','utf8'));
     const directory=process.env.STATE_DIRECTORY;
     const owner=process.env.CREDENTIALS_DIRECTORY&&readFileSync(process.env.CREDENTIALS_DIRECTORY+'/owner','utf8').trim();
-    const server = app(cfg,fetch,{directory,owner});
+    const server = app(cfg,fetch,{directory,owner,popular:true});
     const port = Number(process.env.PORT || 7000);
     server.listen(port,process.env.HOST || '127.0.0.1',()=>console.log('Ideal Stremio ativo na porta',port));
     for (const event of ['SIGINT','SIGTERM']) process.on(event,()=>server.close());
