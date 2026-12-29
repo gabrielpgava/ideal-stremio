@@ -19,4 +19,16 @@ Se o vídeo tiver duas faixas, escolha o áudio e a legenda no player.
 
 **Guarde os links em privado.** Se um botão não funcionar, use **Copiar link** e cole na busca de complementos do [Stremio Web](https://web.stremio.com/#/addons).
 
+## Hospede o Ideal no seu servidor
+
+No Debian com systemd, use a mesma linha para **instalar ou atualizar**.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/install.sh | sudo sh
+```
+
+Se já estiver como root, troque `sudo sh` por `sh`. O [instalador](install.sh) executa a versão da `main` como administrador.
+
+Na primeira instalação, [configure o HTTPS](docs/servidor.md#hospedagem-própria) para `127.0.0.1:7000` e abra `https://SEU-DOMINIO/configure`. Para atualizar, repita o comando. Os links e as configurações continuam os mesmos.
+
 [Configuração local](http://127.0.0.1:7000/configure) · [Servidor, TorBox e testes](docs/servidor.md) · [SDK](docs/README.md)

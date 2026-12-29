@@ -10,7 +10,23 @@ Abra `/configure` para gerar um UUID. Salve nos favoritos o endereço completo a
 
 Na VPS, cada UUID tem sua própria chave opcional e histórico de análises. O limite de novos registros para análise é de dois por ficha e cinco em 24 horas, somados entre os dois idiomas. A reprodução é independente desse contador. Se você cadastrar a mesma conta em várias configurações, os limites do plano TorBox continuam vinculados à conta. O acesso antigo pelo caminho privado continua funcionando separadamente.
 
-Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Instale o Dublado e volte ao configurador para instalar o Legendado com a mesma resolução e preferência de dual-audio. Mantenha os dois endereços privados.
+### Hospedagem própria
+
+Use um servidor Debian com systemd ativo, curl, certificados HTTPS, tar, gzip, sha256sum e flock. A porta local 7000 precisa estar livre na primeira instalação. A mesma linha instala ou atualiza o serviço.
+
+```sh
+curl -qfsS https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/install.sh | sudo sh
+```
+
+Se já estiver como root, substitua `sudo sh` por `sh`. O comando executa código da `main` como administrador. Você pode revisar o [instalador](../install.sh) e os [scripts de implantação](../deploy/) antes de executar. O Ideal usa o Node de `/usr/bin/node` a partir de 20.19. Em x64 e ARM64, se precisar, baixa o [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) para uso exclusivo do serviço em `/opt` e verifica o [SHA-256](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) antes de extrair.
+
+1. Confira se `curl -fsS http://127.0.0.1:7000/health` retorna `{"ok":true}`.
+2. Aponte seu domínio para o servidor. Encaminhe o HTTPS para `127.0.0.1:7000` com seu proxy. Veja o [exemplo do Caddy](../deploy/Caddyfile.example). Mantenha a porta 7000 restrita ao servidor e evite registrar caminhos privados nos logs.
+3. Abra `https://SEU-DOMINIO/configure` e salve a página nos favoritos. Instale Dublado e Legendado a partir dessa mesma página.
+
+Para atualizar, repita a linha entre sessões de reprodução. A atualização reinicia o Ideal e preserva os links, `/etc/ideal-stremio`, `/var/lib/ideal-stremio` e o proxy. Uma instalação incompleta ou um serviço parado interrompe o comando. Confira `systemctl status ideal-stremio` e os caminhos indicados antes de tentar de novo. O comando não altera DNS nem firewall.
+
+Para instalar a partir de uma cópia local revisada, use `sudo sh deploy/install.sh --native`. Para desenvolvimento local, execute `node scripts/setup.mjs --native` e `node src/server.mjs`. Guarde o caminho privado mostrado pelo assistente.
 
 Cada addon fornece um catálogo de filmes. Depois de conferir os dois, remova apenas o antigo **Ideal • Dublados e legendados** para evitar resultados repetidos. A rota combinada continua disponível para quem preferir uma única instalação. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e dual-audio valem também para as capas. A chave do TorBox é preservada.
 
@@ -107,7 +123,7 @@ Informe uma URL HTTPS de manifesto por linha e termine com Enter em branco. O as
 
 ### Em uma VPS Debian 13 com systemd
 
-Confirme que a porta local 7000 está livre. Instale os pacotes `nodejs`, `curl` e `iproute2` do Debian se necessário. A partir de uma cópia revisada deste projeto, execute `sudo sh deploy/install.sh`. O instalador verifica os testes antes de copiar os arquivos, solicita os provedores se necessário e preserva instalações existentes. A configuração fica em `/etc/ideal-stremio/config.local.json` e o serviço recebe uma cópia do systemd.
+Confirme que a porta local 7000 está livre. Para configurar provedores externos, use uma cópia revisada deste projeto e execute `sudo sh deploy/install.sh`. O instalador verifica os testes antes de copiar os arquivos, solicita os provedores se necessário e preserva instalações existentes. A configuração fica em `/etc/ideal-stremio/config.local.json` e o serviço recebe uma cópia do systemd.
 
 Aponte um domínio para a VPS e configure o proxy HTTPS existente para `127.0.0.1:7000`. O exemplo em `deploy/Caddyfile.example` mostra o bloco para o Caddy. Preserve as demais configurações do servidor. Troque somente a parte `http://127.0.0.1:7000` do endereço de configuração pelo domínio HTTPS e abra-o.
 

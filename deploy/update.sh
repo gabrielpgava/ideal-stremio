@@ -9,14 +9,16 @@ cfg=/etc/ideal-stremio
 unit=/etc/systemd/system/ideal-stremio.service
 test -f "$app/src/server.mjs" && test -f "$unit" && test -f "$cfg/config.local.json" || exit 1
 systemctl is-active --quiet ideal-stremio
-/usr/bin/node --test --test-concurrency=1
-/usr/bin/node --check public/torbox.js
-/usr/bin/node --input-type=module -e '
+. ./deploy/runtime.sh
+echo 'Verificando o código do Ideal.'
+"$node" --test --test-concurrency=1 --test-reporter=dot
+"$node" --check public/torbox.js
+"$node" --input-type=module -e '
   import {validateSettings} from "./src/providers.mjs";
   import {readFileSync} from "node:fs";
   try{validateSettings(JSON.parse(readFileSync("/etc/ideal-stremio/config.local.json")))}catch{process.exit(1)}'
 if [ ! -e "$cfg/owner" ]; then
-  /usr/bin/node -p "require('node:crypto').randomBytes(20).toString('hex')" > "$cfg/owner"
+  "$node" -p "require('node:crypto').randomBytes(20).toString('hex')" > "$cfg/owner"
 fi
 grep -Eq '^[a-f0-9]{40}$' "$cfg/owner"
 backup=$(mktemp -d /opt/ideal-backup.XXXXXXXX)
@@ -36,11 +38,11 @@ trap restore EXIT HUP INT TERM
 install -m0644 src/*.mjs "$app/src/"
 install -m0644 public/* "$app/public/"
 rm -f "$app/public/watch.js" "$app/public/watch.html"
-install -m0644 deploy/ideal-stremio.service "$unit"
+instalar_unidade "$unit"
 systemctl daemon-reload
 systemctl restart ideal-stremio
-curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:7000/health
-/usr/bin/node --input-type=module -e '
+verificar_servico
+"$node" --input-type=module -e '
   import {readFileSync} from "node:fs";
   const {key,native}=JSON.parse(readFileSync("/etc/ideal-stremio/config.local.json"));
   const base="http://127.0.0.1:7000/"+key;
@@ -55,5 +57,4 @@ curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:7000/h
     }
   }
   console.log(" OK",manifest.version);'
-systemctl is-active --quiet ideal-stremio
 trap - EXIT HUP INT TERM
