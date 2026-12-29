@@ -36,3 +36,5 @@ O instalador configura o HTTPS pelo Caddy e testa o acesso. Abra o link exibido 
 Para atualizar, repita o comando. O domínio salvo e os links continuam os mesmos. Se preferir gerenciar o proxy por conta própria, pressione Enter sem digitar um domínio. [Consulte o guia de hospedagem](docs/servidor.md#hospedagem-própria).
 
 [Configuração local](http://127.0.0.1:7000/configure) · [Servidor, TorBox e testes](docs/servidor.md) · [SDK](docs/README.md)
+
+Abra `/status` no domínio do servidor para acompanhar a indexação pública. A página atualiza a cada minuto e conta arquivos em cache, sem exibir títulos ou dados da conta. A estimativa por mil fichas usa a última hora da fila geral.

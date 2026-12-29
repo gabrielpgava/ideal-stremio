@@ -1,3 +1,4 @@
+import {catalogStatus} from './status.mjs';
 import {pipeline} from 'node:stream/promises';
 import {popularService} from './popular.mjs';
 import {segmentService,withChapters} from './segments.mjs';
@@ -34,7 +35,7 @@ async function readJSON(req) {
 export function app(settings, request = fetch, {directory,owner,popular=false}={}) {
   const {key,providers,native} = validateSettings(settings);
   const segments=segmentService(request);
-  let worker;
+  let worker,status;
   function runtime(box) {
     const shelf=native?shelves(request,feature,box):null;
     const getStreams = native ? nativeResolver(request,box,shelf,key=>worker?.read(key)) : resolver(providers,request);
@@ -164,6 +165,10 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
         try {await pipeline(file.body,res);} catch {res.destroy();}
         return;
       }
+      if (status && (path==='/status'||path==='/status/') && req.method!=='OPTIONS') {
+        try {return send(200,await status(),'text/html');}
+        catch {return send(503,'Status temporariamente indisponível','text/plain');}
+      }
       if (path === '/health') return send(200,{ok:true});
       if (path === '/style.css') return send(200,css,'text/css');
       if (path === '/configure.js') return send(200,js,'text/javascript');
@@ -223,6 +228,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
     }
   });
   if(popular&&primary.box){
+    status=catalogStatus(directory);
     worker=popularService(request,primary.getStreams.preparePublic,segments,console.log,directory);
     server.once('listening',worker.start);
     server.once('close',worker.stop);

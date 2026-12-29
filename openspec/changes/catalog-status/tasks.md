@@ -1,0 +1,1 @@
+- [ ] 1.1 Validar contagens, privacidade, ritmo e HTTPS.

@@ -86,3 +86,12 @@ footer{text-align:center;font-size:.8125rem}
   fieldset .app svg,fieldset button svg{display:none}
   fieldset .app,fieldset button{padding-inline:8px}
 }
+
+#status dl{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0}
+#status dt{color:var(--muted)}
+#status dd{margin:0;font-size:clamp(1.6rem,4vw,2.25rem);font-weight:700;color:var(--mint);font-variant-numeric:tabular-nums}
+#status p:last-child{margin-bottom:0}
+@media(max-width:620px){
+  #status dl{grid-template-columns:1fr;gap:8px}
+  #status dl div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+}

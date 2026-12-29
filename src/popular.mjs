@@ -40,6 +40,10 @@ export function catalogWalk(request,disk,log){
         if(id){
           if(!await visit(id))return;
           state.processed++;
+          const now=Date.now();
+          state.since??=now;
+          state.recent=(state.recent??[]).filter(at=>at>now-60*minute);
+          state.recent.push(now);
           task.failures=0;
           task.episodes?.shift();
         }
