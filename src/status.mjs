@@ -53,8 +53,9 @@ export function catalogStatus(directory){
 <div><dt>Tempo por 1.000 fichas</dt><dd>${ready&&rate?fmt(Math.ceil(1000/rate))+' h':'—'}</dd></div></dl>
 <p>${ready?'':'A estimativa começa após uma hora de medição. '}A fila geral inclui repetições e buscas sem resultado. Os populares também têm uma fila separada. O catálogo é descoberto por páginas e o total ainda é desconhecido.</p></section>
 <section><h2>Servidor</h2>
-<p>Versão instalada <strong>${version} · ${installed.sha}</strong><br>
-Última atualização <strong>${installed.date}</strong></p></section>
+<dl class="release"><div><dt>Versão instalada</dt><dd>${version}</dd></div>
+<div><dt>Revisão</dt><dd>${installed.sha}</dd></div>
+<div><dt>Última atualização</dt><dd>${installed.date}</dd></div></dl></section>
 <p>Painel atualizado em ${time} (Brasília) · Atualização automática a cada minuto</p>
 </main></body></html>`;
   }

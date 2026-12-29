@@ -95,3 +95,5 @@ footer{text-align:center;font-size:.8125rem}
   #status dl{grid-template-columns:1fr;gap:8px}
   #status dl div{display:flex;align-items:center;justify-content:space-between;gap:12px}
 }
+#status .release dd{font-size:1.0625rem;color:var(--ink);text-align:inherit}
+@media(max-width:620px){#status .release dd{text-align:right}}
