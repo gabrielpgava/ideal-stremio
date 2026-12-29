@@ -3,7 +3,7 @@ import {readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {catalogCache} from './catalog-cache.mjs';
 
-export const version='0.6.0';
+export const version='0.7.0';
 function release(){
   try{
     const text=readFileSync(new URL('./.release',import.meta.url),'utf8').trim();

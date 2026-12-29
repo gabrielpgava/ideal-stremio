@@ -404,5 +404,5 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     entry.served=true;
     return {status:range?206:200,headers,body,firstRequest};
   }
-  return {configure,status,cached,inspect,registeredMedia,catalogFiles,ticket,play,episode,scan,media,automatic,annotate:tracks.annotate};
+  return {revoke:()=>tickets.clear(),configure,status,cached,inspect,registeredMedia,catalogFiles,ticket,play,episode,scan,media,automatic,annotate:tracks.annotate};
 }

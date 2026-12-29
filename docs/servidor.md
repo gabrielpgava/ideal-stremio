@@ -4,7 +4,7 @@
 
 Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Dentro de cada configuração, os dois addons usam a mesma conta TorBox opcional. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
-## Servidor nativo • 0.6.0
+## Servidor nativo • 0.7.0
 
 Abra `/configure` para gerar um UUID. Salve nos favoritos o endereço completo após o redirecionamento, incluindo o trecho após `#`. Ele permite administrar somente essa instalação. Os links de instalação dão acesso à reprodução e devem ficar privados. Pelo Stremio, a opção de configurar reabre o mesmo UUID sem dar acesso à edição da conta.
 
@@ -46,15 +46,25 @@ O aplicativo atualizado recebe acesso normal às credenciais do Ideal. Ative ess
 
 Para instalar a partir de uma cópia local revisada, use `sudo sh deploy/install.sh --native`. Para desenvolvimento local, execute `node scripts/setup.mjs --native` e `node src/server.mjs`. Guarde o caminho privado mostrado pelo assistente.
 
-Cada addon fornece um catálogo de filmes. Depois de conferir os dois, remova apenas o antigo **Ideal • Dublados e legendados** para evitar resultados repetidos. A rota combinada continua disponível para quem preferir uma única instalação. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e dual-audio valem também para as capas. A chave do TorBox é preservada.
+### Preferências e catálogos
 
-Cada catálogo inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
+Na versão 0.7, abra `/configure` e guarde o endereço completo. **Salvar preferências** aplica as opções aos dois idiomas e ao perfil combinado. As instalações antigas mantêm os parâmetros do endereço até o primeiro salvamento. Depois disso, os valores salvos prevalecem sobre a resolução e o dual-audio do endereço. Reinstale os addons ao mudar as fileiras do manifesto. O perfil combinado continua disponível.
+
+O servidor mantém os ajustes em `preferences/<UUID>.local.json` no diretório de estado, com acesso restrito e gravação por substituição. O limite é de 10 mil configurações salvas por servidor. Preserve esse diretório nos backups. Localmente o padrão é `.ideal-state`. No Docker, monte um volume gravável pelo usuário node em `/home/node/.ideal-state`.
+
+**Substituir links de instalação** invalida os endereços anteriores e os tickets de reprodução da instalação. Reinstale os addons pelo favorito. Uma conexão de vídeo já aberta pode continuar. Se o próprio favorito administrativo vazar, desconecte a conta e crie outra configuração.
+
+- **Por idioma** agrupa os filmes anunciados como dublados ou legendados. **Cinema em casa** seleciona lançamentos WEB-DL ou WEBRip deste ano e do anterior. **Disponíveis agora** exige arquivo elegível no cache TorBox e exclui o filme de demonstração. O nome pode sugerir o idioma até a verificação das faixas.
+- **Em alta** e **Séries em destaque** usam as primeiras três páginas do ranking Cinemeta. **Lançamentos** cobre os últimos 180 dias da seleção. **Mais bem avaliados** exige nota de pelo menos 8. **Família** reúne animações e filmes familiares. **Sessão do momento** escolhe gêneros pela hora de Brasília. **Cinema brasileiro** consulta filmes de produção brasileira no Wikidata. Essas listas ajudam na descoberta. A busca por fontes ocorre ao abrir a ficha.
+- **Diagnóstico** mostra o tempo de resposta do Ideal, do TorBox quando conectado e das consultas de metadados. Os testes de filme e episódio informam quantas opções passaram pelos filtros do perfil combinado, sem registrar downloads nem iniciar o player. O tempo mede a resposta dos serviços, não a velocidade de reprodução.
+
+A lista por idioma inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
 
 ### Como escolher o vídeo
 
 Um vídeo com duas faixas e legenda em português pode aparecer nos dois addons. No player, selecione português do Brasil para assistir dublado ou escolha o outro áudio indicado e ative a legenda em português. O Stremio decide qual faixa toca primeiro.
 
-Cada grupo tem até cinco opções do TorBox. Quando há várias, a primeira recebe **Sugestão**. A quantidade de pessoas compartilhando o arquivo ajuda na ordenação e fica fora do cartão do TorBox.
+Cada idioma começa com três opções do TorBox nas novas configurações. É possível escolher 3, 6, 12 ou todas as opções elegíveis. O perfil antigo sem ajustes salvos mantém o limite de cinco. Faixas confirmadas vêm antes da qualidade preferida. Quando nenhuma resolução marcada está disponível naquele idioma, o fallback opcional recupera uma alternativa inferior à preferida. Os limites de tamanho e resolução continuam valendo. Um teto de tamanho exclui arquivos TorBox sem tamanho conhecido. Quando há várias, a primeira recebe **Sugestão**. A quantidade de pessoas compartilhando o arquivo ajuda na ordenação e fica fora do cartão do TorBox.
 
 - **Inglês** indica que os dados da faixa de áudio informam esse idioma.
 - **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.

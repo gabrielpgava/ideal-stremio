@@ -83,7 +83,18 @@ function audioCard(s,kind,dual,mode) {
   return {text,details,rank};
 }
 
-export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGroup=5, includeZero=false, cached=new Set(), playback, episodes=false, episode='' }) {
+export function eligible(info,stream,{ceiling,allowDual=true,maxGB}){
+  const size=Number(stream.behaviorHints?.videoSize??stream._sizeBytes);
+  return info.height<=ceiling&&(allowDual||!info.dual)&&
+    (!maxGB||(!stream.infoHash&&!size)||(size>0&&size<=maxGB*1024**3));
+}
+
+export function selectedQuality(height,options){
+  return !options.qualities||options.qualities.includes(height===576||height===360?480:height);
+}
+
+export function selectStreams(batches, options) {
+  const { mode, preferred, priority, style, maxPerGroup=5, includeZero=false, cached=new Set(), playback, episodes=false, episode='' }=options;
   const unique = new Map();
   for (const { label, streams } of batches) {
     for (const s of streams) {
@@ -110,16 +121,29 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     }
   }
   const results = [];
-  for (const kind of ['dub','leg','unknown']) {
+  for (const kind of priority==='leg'?['leg','dub','unknown']:['dub','leg','unknown']) {
     if (mode !== 'todos' && mode !== kind) continue;
-    const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
+    const eligibleRows = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
       (kind!=='unknown'||!results.length||cached.has(x.s.infoHash)&&x.s._audio?.audio.includes(x.s._original)) &&
-      x.height <= ceiling && (allowDual || !x.dual))
+      eligible(x,x.s,options))
       .map(x=>({...x,card:audioCard(x.s,kind,x.dual,mode)}))
-      .sort((a,b)=>b.card.rank-a.card.rank || b.height-a.height ||
+      .sort((a,b)=>b.card.rank-a.card.rank || Number(b.height===preferred)-Number(a.height===preferred) || b.height-a.height ||
         Number(!!b.s._checkTitle)-Number(!!a.s._checkTitle) || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
-    const fast=group.filter(x=>x.s.infoHash && cached.has(x.s.infoHash)).slice(0,maxPerGroup);
-    const direct=group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup);
+    const selected=eligibleRows.filter(x=>selectedQuality(x.height,options)||(!x.height&&!x.s.infoHash));
+    const group=selected.length||!options.fallback?selected:eligibleRows.filter(x=>x.height>0&&x.height<preferred).slice(0,1);
+    const seen=new Set();
+    const fast=group.filter(({s})=>{
+      if(!s.infoHash||!cached.has(s.infoHash))return false;
+      // Pacotes distintos podem conter a mesma edição já verificada.
+      const name=s.behaviorHints?.filename;
+      if(!style||!name||!s._audio?.total)return true;
+      const {total,duration,codec,audio,subtitles}=s._audio;
+      const key=JSON.stringify([name,total,duration,codec,audio,subtitles]);
+      if(seen.has(key))return false;
+      seen.add(key);
+      return true;
+    }).slice(0,maxPerGroup||undefined);
+    const direct=group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup||undefined);
     for (const { s,height,dual,label,seeds,accelerated,card } of [
       ...fast.map(x=>({...x,accelerated:true})),...direct
     ]) {
@@ -132,6 +156,16 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
         accelerated?'':label,s.externalUrl?'Abrir no navegador':''].filter(Boolean).join(' · ');
       const description = [info,card.details.join(' · ')].filter(Boolean).join('\n');
       const item = {name: 'Ideal • ' + card.text + '\n' + quality, description};
+      if(style==='compact')item.description=card.details.join(' · ');
+      if(style==='detailed'){
+        const file=s.behaviorHints?.filename||'';
+        const format=s._audio?.format||String(file).match(/\.(mkv|webm|mp4|m4v)$/i)?.[1].toUpperCase();
+        const audio=s._audio?.audio?.map(languageName).filter(Boolean).join(' / ');
+        const codec=s._audio?.codec;
+        const video=({AVC:'H.264',avc1:'H.264',avc3:'H.264',HEVC:'H.265',hvc1:'H.265',hev1:'H.265'})[codec]||codec;
+        const details=[audio?'Áudio verificado: '+audio:'',video,format].filter(Boolean);
+        item.description=[description,details.join(' · ')].filter(Boolean).join('\n');
+      }
       const locator = s.url ? 'url' : s.infoHash ? 'infoHash' : s.ytId ? 'ytId' : 'externalUrl';
       item[locator] = s[locator];
       if (locator === 'infoHash') {

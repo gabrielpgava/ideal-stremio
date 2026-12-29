@@ -1,5 +1,5 @@
 // Native provider: keep all discovery independent of other Stremio addons.
-import { classify,selectStreams } from './filter.mjs';
+import { classify,selectStreams,eligible,selectedQuality } from './filter.mjs';
 import {get,localized,indexes,sintelPT,matches,airedEpisodes} from './indexes.mjs';
 import {episodeMatch,filename} from './episodes.mjs';
 export {matches} from './indexes.mjs';
@@ -226,7 +226,8 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
         const name=filename(file);
         if(type==='series'?episodeMatch(name,s._media)!=='episode':!matches(name,s._media))continue;
         const {height,dual,kind}=classify(s);
-        if(height>options.ceiling||(!options.allowDual&&dual))continue;
+        if(!eligible({height,dual},s,options)||(!selectedQuality(height,options)&&
+          !(options.fallback&&height>0&&height<options.preferred)))continue;
         const priority=dual&&s._checkTitle?3:kind!=='unknown'?2:dual?1:0;
         if((candidates.get(hash)?.priority??-1)>=priority)continue;
         candidates.set(hash,{hash,expected:file,allowNew:priority>0,priority,seeds:s._seeds});
@@ -234,7 +235,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
       void torbox.automatic(id,[...candidates.values()].sort((a,b)=>b.priority-a.priority||b.seeds-a.seeds));
     }
     const result=selectStreams(batches,{...options,cached:new Set(files.keys()),
-      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict,files.get(hash),recovered.has(hash))})
+      playback:(hash,strict)=>options.preview?'preview':torbox.ticket(hash,id,options.origin,strict,files.get(hash),recovered.has(hash))})
       .filter(s=>!s.infoHash&&!s.externalUrl);
     const entry=cache.get(type+'/'+id);
     if(!result.length&&entry?.batches===dynamic){

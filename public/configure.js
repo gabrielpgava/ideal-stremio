@@ -1,4 +1,6 @@
-const [key, mode, max, dual] = location.pathname.split('/').slice(1);
+const [key,...partsPath] = location.pathname.split('/').slice(1).filter(Boolean);
+const guard=partsPath.length===5?partsPath.shift():'';
+const [mode,max,dual]=partsPath;
 if (key === 'configure') {
   document.querySelector('#access').hidden = false;
   document.querySelector('#login').addEventListener('submit', async event => {
@@ -11,9 +13,10 @@ if (key === 'configure') {
       error.textContent = 'Confira o link ou a chave do Ideal.';
       return;
     }
+    const rotated=/^[a-f0-9-]{36}$/.test(parts[0])?parts.shift()+'/':'';
     const profile = parts.slice(0,3).join('/');
     const valid = /^(dub|leg|todos)\/(480|720|1080|2160)\/(dual|single)$/.test(profile);
-    const path = '/' + token + '/' + (valid ? profile + '/' : '') + 'configure';
+    const path = '/' + token + '/' + (valid ? rotated + profile + '/' : '') + 'configure';
     try {
       const response = await fetch(path,{method:'HEAD'});
       if (response.ok) location.assign(path);
@@ -25,6 +28,10 @@ if (key === 'configure') {
 } else {
   document.querySelector('#install').hidden = false;
   const form = document.querySelector('#preferences');
+  if(form.hidden&&!location.hash){
+    document.querySelector('#managed').hidden=false;
+    if(!['dub','leg','todos'].includes(mode))document.querySelector('#install').hidden=true;
+  }
   if (['dub','leg','todos'].includes(mode)) {
     form.elements.max.value = max;
     form.elements.dual.checked = dual === 'dual';
@@ -34,7 +41,9 @@ if (key === 'configure') {
     const url = panel.querySelector('input');
     const status = panel.querySelector('output');
     function update() {
-      const path = [key,profile,form.elements.max.value,form.elements.dual.checked?'dual':'single','manifest.json'].join('/');
+      const fixed=form.dataset?.fixed==='yes';
+      const path = [key,form.dataset?.token??guard,profile,fixed?'1080':form.elements.max.value,
+        fixed||form.elements.dual.checked?'dual':'single','manifest.json'].filter(Boolean).join('/');
       url.value = location.origin + '/' + path;
       panel.querySelector('.primary').href = 'https://web.stremio.com/#/addons?addon=' + encodeURIComponent(url.value);
       panel.querySelector('.app').href = 'stremio://' + location.host + '/' + path;

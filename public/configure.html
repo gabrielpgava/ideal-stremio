@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>Configurar addons • Ideal Stremio</title><link rel="icon" href="/ideal.png"><link rel="stylesheet" href="/style.css">
-<script defer src="/configure.js"></script><script defer src="/torbox.js"></script></head>
+<script defer src="/configure.js"></script><script defer src="/torbox.js"></script><script defer src="/dashboard.js"></script></head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
 <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
@@ -22,6 +22,44 @@
 <output id="error" role="alert"></output>
 </form>
 </section>
+<output id="loading" role="status"></output>
+<section id="dashboard" hidden>
+<div class="summary"><h2>Minha configuração</h2><span id="health"></span></div>
+<p id="overview"></p>
+<div class="actions" id="presets">
+<button type="button" data-max="720" data-size="5">Econômico</button>
+<button type="button" data-max="1080" data-size="10">Equilibrado</button>
+<button type="button" data-max="2160" data-size="40">Cinema</button>
+</div>
+<details><summary>Qualidade e tamanho</summary>
+<div id="quality"></div>
+<div class="grid">
+<label>Resolução preferida<select id="preferred"></select></label>
+<label>Tamanho máximo<select id="size"><option value="0">Livre</option><option>5 GB</option><option>10 GB</option><option>20 GB</option><option>40 GB</option></select></label>
+<label>Opções por idioma<select id="limit"><option>3</option><option>6</option><option>12</option><option value="0">Sem limite</option></select></label>
+</div>
+<fieldset><legend>Resoluções aceitas</legend><div id="allowed" class="actions"></div></fieldset>
+<label class="row"><input type="checkbox" id="fallback">Buscar uma resolução inferior se faltar o idioma</label>
+<p>O Ideal respeita o teto escolhido. Com limite de tamanho, arquivos TorBox sem tamanho conhecido ficam de fora.</p>
+</details>
+<details><summary>Áudio e legendas</summary>
+<div id="audio-options"></div>
+<label class="row">Primeiro no perfil combinado<select id="priority"><option value="dub">Dublado</option><option value="leg">Legendado</option></select></label>
+<p>Faixas verificadas têm prioridade. “Provável” indica que o idioma ainda precisa de confirmação no player.</p>
+</details>
+<details><summary>Aparência no Stremio</summary>
+<label class="row">Estilo dos cartões<select id="style"><option value="compact">Compacto</option><option value="standard">Padrão</option><option value="detailed">Detalhado</option></select></label>
+<p>Exemplo de um episódio com faixa verificada</p>
+<div id="preview" aria-live="polite"></div>
+</details>
+<details><summary>Catálogos</summary>
+<p>Escolha as fileiras e use as setas para ordenar. “Disponíveis agora” consulta o cache do TorBox. As listas de descoberta podem incluir títulos sem fonte no idioma escolhido.</p>
+<div id="catalogs"></div>
+</details>
+<div class="actions"><button id="apply" class="primary">Salvar preferências</button><button id="reset">Restaurar padrão</button></div>
+<output id="feedback" role="status"></output>
+</section>
+<p id="managed" hidden>Este addon usa preferências salvas. Para alterá-las, abra o favorito privado de administração.</p>
 <section id="install" hidden>
 <h2>Instalar no Stremio Web</h2>
 <p>Confirme na nova aba. Volte aqui para instalar o outro addon.</p>
@@ -74,6 +112,20 @@
 </details>
 </div>
 </details>
+<section id="tools" hidden>
+<details><summary>Diagnóstico</summary>
+<p>Teste a conexão ou busque fontes com as preferências salvas. O teste não inicia a reprodução.</p>
+<label for="sample">IMDb do filme ou episódio</label>
+<input id="sample" placeholder="tt1727587 ou tt33043892:2:3" spellcheck="false">
+<div class="actions"><button id="ping">Testar conexão</button><button id="movie">Testar filme</button><button id="series">Testar episódio</button></div>
+<output id="diagnostic" role="status"></output>
+</details>
+<details><summary>Segurança dos links</summary>
+<p>Guarde esta página só para você. Se compartilhou o link de instalação por engano, gere novos links e reinstale os addons. O endereço de administração continua o mesmo.</p>
+<button id="rotate">Substituir links de instalação</button>
+<output role="status" id="rotation"></output>
+</details>
+</section>
 <p class="bookmark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Salve esta página nos favoritos para voltar à mesma configuração.</p>
-<footer>Ideal Stremio · 0.6.0</footer>
+<footer>Ideal Stremio · 0.7.0</footer>
 </main></body></html>

@@ -45,6 +45,7 @@ test('MP4 com tabela grande no início ou no fim mantém o orçamento e o prazo'
     const {calls,probe}=server(sample({tail}));
     const report=await probe();
     assert.equal(report.video,true);assert.equal(report.duration,50);
+    assert.equal(report.codec,'avc1');
     assert.deepEqual(report.audio,['pt-BR']);assert.deepEqual(report.subtitles,['pt']);
     assert.equal(calls[0].last,cap-1);
     assert.ok(calls.length>1&&calls.length<=9&&report.bytes<=cap*2);

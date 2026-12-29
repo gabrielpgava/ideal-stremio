@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {torBox} from '../src/torbox.mjs';
 import {app} from '../src/server.mjs';
+import {defaults} from '../src/preferences.mjs';
 import {mkv} from '../fixtures/video.mjs';
 
 const key='only-mock-00000000000';
@@ -204,6 +205,21 @@ test('UUIDs isolam contas, pares de idiomas, administração, tickets e cotas pe
     assert.equal(rows.length,2);
   }
   assert.deepEqual(JSON.parse(readFileSync(s.path)),[]);
+  const preferences=(action,settings)=>fetch(origin+'/'+a.uuid+'/preferences',{method:'POST',
+    headers:{origin,'x-ideal-owner':a.token,'content-type':'application/json'},
+    body:JSON.stringify({action,settings})});
+  const settings={...defaults,style:'detailed'};
+  assert.equal((await preferences('save',{...settings,ceiling:720,preferred:720,qualities:[720]})).status,200);
+  assert.deepEqual((await get(a,'leg',stream)).streams,[]);
+  assert.equal((await preferences('save',settings)).status,200);
+  const cards=(await get(a,'leg',stream)).streams;
+  assert.equal(cards.length,1);
+  const [card]=cards;
+  assert.match(card.description,/Áudio verificado/);
+  const rotated=await (await preferences('rotate',settings)).json();
+  assert.equal((await fetch(card.url)).status,503);
+  assert.equal((await fetch(origin+'/'+a.uuid+'/leg/1080/dual/manifest.json')).status,404);
+  assert.equal((await fetch(origin+'/'+a.uuid+'/'+rotated.token+'/leg/1080/dual/manifest.json')).status,200);
   origin=await start();
   assert.equal(await status(a),'pending');
   assert.equal((await post(a,a.token,'remove')).status,200);

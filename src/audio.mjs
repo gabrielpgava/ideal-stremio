@@ -69,7 +69,10 @@ function mkv(b,total) {
           if(key===0x22b59d) ietf=b.toString('utf8',p,q);
           if(key===0x536e) name=b.toString('utf8',p,q);
         }
-        if(type===1&&video&&/^V_(?:AV1|VP[89]|MPEG4\/ISO\/(?:AVC|ASP)|MPEGH\/ISO\/HEVC|MPEG2)$/.test(codec))result.video=true;
+        if(type===1&&video&&/^V_(?:AV1|VP[89]|MPEG4\/ISO\/(?:AVC|ASP)|MPEGH\/ISO\/HEVC|MPEG2)$/.test(codec)){
+          result.video=true;
+          result.codec=codec.split('/').pop().replace(/^V_/,'');
+        }
         if(type===2||type===17) result[type===2?'audio':'subtitles'].push(lang(ietf||language,name));
       }
     }
@@ -119,7 +122,10 @@ async function mp4(head,total,range) {
           entries++;
           if(e-s<78||!/^(avc[13]|hvc1|hev1|av01|vp09|mp4v|dvhe|dvh1)$/.test(codec))continue;
           const dim=await read(s+24,4);
-          if([dim.readUInt16BE(),dim.readUInt16BE(2)].every(x=>x>0&&x<=16384))found=true;
+          if([dim.readUInt16BE(),dim.readUInt16BE(2)].every(x=>x>0&&x<=16384)){
+            found=true;
+            result.codec=codec;
+          }
         }
         return found&&entries===count;
       }

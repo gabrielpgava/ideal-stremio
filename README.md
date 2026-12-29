@@ -5,13 +5,15 @@ Escolha entre **🎙️ Dublado** e **💬 Legendado** na ficha do filme ou da s
 ## [▶ Abrir configuração do Ideal](https://ideal.188-68-55-35.sslip.io/configure)
 
 1. Abra o link acima. Cada acesso cria uma configuração nova, sem pedir chave. **Salve a página nos favoritos** para voltar à mesma instalação.
-2. Escolha a resolução. A opção de dual-audio vale para os dois addons.
+2. Escolha **Econômico** (720p e 5 GB), **Equilibrado** (1080p e 10 GB) ou **Cinema** (4K e 40 GB). Ajuste áudio, aparência e catálogos e clique em **Salvar preferências**. Os ajustes valem para os dois addons.
 3. Clique em **Instalar Dublado** e confirme no Stremio Web. Volte à aba do Ideal e repita com **Instalar Legendado**.
 
 | Para assistir | Escolha no Stremio |
 | --- | --- |
 | 🎙️ Com áudio em português | Ideal • Dublado |
 | 💬 Com legendas em português | Ideal • Legendado |
+
+Depois da instalação, use o favorito para mudar a qualidade ou a aparência. As próximas buscas usam os ajustes salvos. Se mudar a ordem ou a seleção dos catálogos, reinstale os addons para atualizar as fileiras. Em **Segurança dos links**, você pode desativar os endereços de instalação e gerar novos.
 
 Se o vídeo tiver duas faixas, escolha o áudio e a legenda no player.
 
