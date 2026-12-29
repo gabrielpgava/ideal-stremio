@@ -18,10 +18,11 @@ Quando há várias opções do TorBox no mesmo grupo, procure **Sugestão**. O I
 
 - **Inglês** indica que os dados da faixa de áudio informam esse idioma.
 - **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.
+- **Áudio duplo provável** indica duas faixas anunciadas. O idioma ainda precisa ser verificado.
 - **Confira o áudio** aparece quando faltam pistas confiáveis. Abra o menu de áudio do Stremio para conferir as opções.
 - **Legenda em português** informa o idioma do texto. A fala pode estar em outro idioma.
 
-A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título em português e o idioma original. O Ideal consulta Knaben, The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Uma falha em um índice não bloqueia os demais. A análise das faixas ocorre ao abrir um vídeo do TorBox ou a pedido do administrador. Na próxima consulta, as faixas identificadas têm prioridade sobre o nome do arquivo.
+A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título em português e o idioma original. O Ideal consulta Knaben, The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Com TorBox, o Ideal também consulta o [índice brasileiro](https://github.com/felipemarinho97/torrent-indexer) por IMDb e pesquisa episódios com áudio duplo no BitSearch. Apenas os metadados entram na busca. Um atalho de internet ou outro arquivo perigoso exclui o pacote inteiro. Uma falha em um índice não bloqueia os demais. A análise das faixas ocorre ao abrir um vídeo do TorBox ou a pedido do administrador. Na próxima consulta, as faixas identificadas têm prioridade sobre o nome do arquivo.
 
 No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, áudio duplo e transporte, sem guardar histórico familiar.
 

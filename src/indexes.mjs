@@ -1,4 +1,4 @@
-import {episodeMatch,suspicious} from './episodes.mjs';
+import {episodeFile,episodeMatch,suspicious} from './episodes.mjs';
 import {classify} from './filter.mjs';
 
 export function decodeTitle(title) {
@@ -26,11 +26,11 @@ export async function get(request,base,params={},format='json') {
   const url=new URL(base);
   url.search=new URLSearchParams(params).toString();
   const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(2800),
-    headers:{accept:format==='rss'?'application/rss+xml, application/xml':'application/json',
+    headers:{accept:format==='rss'?'application/rss+xml, application/xml':format==='html'?'text/html':'application/json',
       'user-agent':'IdealStremio/0.4 (https://github.com/gabrielpgava/ideal-stremio)'}});
   if (!r.ok) throw Error('Fonte indisponível');
   const raw=await body(r);
-  return format==='rss'?raw:JSON.parse(raw);
+  return format==='json'?JSON.parse(raw):raw;
 }
 
 export async function localized(request,id) {
@@ -78,7 +78,11 @@ function candidate(row,media) {
   item._original=media.original;
   const info=classify(item);
   if (match==='pack') item._pack=true;
-  if (info.kind==='unknown') {
+  if(row.checkAudio) {
+    if(match!=='episode'||!info.dual||info.kind!=='unknown')return [];
+    item._checkTitle=media;
+    item._unverified=true;
+  } else if (info.kind==='unknown') {
     if(!media.episode||match==='pack'||!row.neutral||info.dual||
        /\b(?:german|french|francais|italian|ita|spanish|espanol|latino|rus|hindi|vostfr|polish|vff|turkish|dubbed|subbed|hin|tel|tam|multi|deutsch)\b/i.test(row.title)) return [];
     item._unverified=true;
@@ -123,14 +127,45 @@ const nyaa=async(request,m)=>{
     seeds:item.match(/<nyaa:seeders>(\d+)</)?.[1],hash:item.match(/<nyaa:infoHash>(\w+)</)?.[1]
   }));
 };
-export async function indexes(request,m) {
+const releaseTitle=title=>title.replace(/^www\.UIndex\.org\s+-\s+/i,'');
+async function dualEpisodes(request,m) {
+  const q=m.name.replace(/[:!?]/g,'')+' '+m.episode;
+  const html=await get(request,'https://bitsearch.eu/search',{q},'html');
+  return html.split('<div class="torrent-result-card ').slice(1,51).flatMap(card=>{
+    const title=card.match(/data-listed-torrent="[^"]+"[^>]*>([^<]{1,500})<\/a>/)?.[1]?.trim();
+    const hash=card.match(/href="magnet:\?xt(?:=|&#x3D;)urn:btih:([a-f0-9]{40})(?:&|")/i)?.[1];
+    const seeds=card.match(/data-swarm-field="seeders">(\d+)</)?.[1];
+    if(!title||suspicious(title)||!hash||!seeds)return [];
+    return [{title:releaseTitle(title),hash,seeds,checkAudio:true}];
+  });
+}
+async function brazilian(request,m) {
+  const data=await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100});
+  const id=m.episode?[m.imdb,m.season,m.number].join(':'):m.imdb;
+  return data.results.slice(0,100).flatMap(x=>{
+    const imdb=typeof x?.imdb==='string'&&x.imdb.match(/^(?:https:\/\/www\.imdb\.com\/(?:pt\/)?title\/)?(tt\d{5,12})\/?$/)?.[1];
+    if(imdb!==m.imdb||(!m.episode&&Number(x.year)!==m.year)||
+       typeof x.title!=='string'||x.title.length>470||suspicious(x.title)||
+       !Array.isArray(x.audio)||!x.audio.includes('Português')) return [];
+    if(x.files!=null&&(!Array.isArray(x.files)||x.files.length&&
+       !episodeFile(x.files.map(f=>({name:f?.path})),id))) return [];
+    let title=releaseTitle(x.title);
+    // O índice acrescenta os idiomas ao título. Só as faixas podem confirmar a dublagem.
+    if(/\bdual\b/i.test(title)&&/\bbrazilian\b/i.test(title)&&
+       !/\b(?:subs?|subtitles?|legendas?|legendad[oa]s?|pt[. _-]?pt)\b/i.test(title)) title+=' Áudio PT-BR';
+    return [{title,hash:x.info_hash,seeds:x.seed_count}];
+  });
+}
+export async function indexes(request,m,withTorBox=false) {
   const providers=[['Knaben',()=>knaben(request,m,m.name)],['The Pirate Bay',()=>pirate(request,m)],
     m.episode?['EZTV',()=>eztv(request,m)]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
   const br=m.aliases?.find(name=>words(name)!==words(m.name));
   if(m.imdb!=='tt1727587') {
+    if(withTorBox) providers.push(['Índice brasileiro',()=>brazilian(request,m)]);
     const pt=(br??m.name).replace(/[:!?]/g,'').trim();
     providers.push(['The Pirate Bay BR',()=>pirate(request,m,pt+' Dublado')]);
     if(m.episode) {
+      if(withTorBox) providers.push(['BitSearch',()=>dualEpisodes(request,m)]);
       providers.push(['The Pirate Bay PT',()=>pirate(request,m,pt+' Legendado')]);
       if(br) providers.push(['The Pirate Bay BR',()=>pirate(request,m,m.name.replace(/:/g,'')+' Dublado')]);
     }

@@ -61,7 +61,7 @@ function audioCard(s,kind,dual) {
   } else if(audio.length) {
     text=audio[0][0].toUpperCase()+audio[0].slice(1);
   } else {
-    const hint=!tracks&&probableAudio(s);
+    const hint=!tracks&&(s._checkTitle?'Áudio duplo':probableAudio(s));
     if(!hint)rank=0;
     text=hint?hint[0].toUpperCase()+hint.slice(1)+' provável':'Confira o áudio';
   }
@@ -88,7 +88,10 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
         info.dual=new Set(s._audio.audio).size>1;
       }
       if(info.kind==='unknown' && !((episodes||s._audio) && s._unverified)) continue;
-      const old = unique.get(key);
+      let old = unique.get(key);
+      // Um anúncio sem idioma não contradiz outro que identifica o áudio.
+      if(old&&info.kind==='unknown'&&s._checkTitle&&old.kind!=='unknown')continue;
+      if(old?.kind==='unknown'&&old.s._checkTitle&&info.kind!=='unknown')old=undefined;
       // Contradictory labels for the exact same file are not a reliable choice.
       if (old && old.kind !== info.kind) { old.conflict = true; continue; }
       const seeds=Number.isSafeInteger(s._seeds)?s._seeds:-1;
@@ -103,12 +106,13 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
   }
   const results = [];
   for (const kind of ['dub','leg','unknown']) {
-    if(kind==='unknown'&&results.length) continue;
     if (mode !== 'todos' && mode !== kind) continue;
     const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
+      (kind!=='unknown'||!results.length||cached.has(x.s.infoHash)&&x.s._audio?.audio.includes(x.s._original)) &&
       x.height <= ceiling && (allowDual || !x.dual))
       .map(x=>({...x,card:audioCard(x.s,kind,x.dual)}))
-      .sort((a,b)=>b.card.rank-a.card.rank || b.height-a.height || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
+      .sort((a,b)=>b.card.rank-a.card.rank || b.height-a.height ||
+        Number(!!b.s._checkTitle)-Number(!!a.s._checkTitle) || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
     const fast=group.filter(x=>x.s.infoHash && cached.has(x.s.infoHash)).slice(0,maxPerGroup);
     const direct=group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup);
     for (const { s,height,dual,label,seeds,accelerated,card } of [

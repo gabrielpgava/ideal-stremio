@@ -1,6 +1,7 @@
 // Native provider: keep all discovery independent of other Stremio addons.
 import { classify,selectStreams } from './filter.mjs';
 import {get,localized,indexes,sintelPT} from './indexes.mjs';
+import {episodeMatch,filename} from './episodes.mjs';
 export {matches} from './indexes.mjs';
 
 export const feature = {
@@ -51,7 +52,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
   async function fetchBatches(type,id) {
     const media = await resolveTitle(request,type,id);
     if (!media) return [];
-    return indexes(request,media);
+    return indexes(request,media,!!torbox);
   }
   function lookup(type,id) {
     const key = type+'/'+id;
@@ -89,6 +90,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
       if(!s.infoHash)return [s];
       const f=files.get(s.infoHash);
       if(!f) return [];
+      if(s._checkTitle&&episodeMatch(filename(f),s._checkTitle)!=='episode')return [];
       const name=f.short_name??f.name??f.filename;
       const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
       if(s._unverified&&classify(item).kind!=='unknown') {
