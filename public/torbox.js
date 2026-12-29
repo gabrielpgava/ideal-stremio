@@ -7,7 +7,7 @@
   const owner=new URLSearchParams(location.hash.slice(1)).get('torbox');
   const states={
     pending:['Verificação pendente','A próxima busca verificará a conta antes de usar o TorBox.'],
-    off:['Desligado','Opcional. Use sua própria conta para acessar os vídeos do TorBox.'],
+    off:['Desligado','Conecte sua conta para assistir aos vídeos disponíveis no TorBox.'],
     ready:['Ativo','Abra um filme ou episódio e escolha uma opção com a marca TorBox.'],
     paused:['Pausado','As fontes sem validação de arquivo ficam ocultas.']
   };
@@ -15,6 +15,7 @@
     limit:'O TorBox informou um limite de uso.',api:'A API está temporariamente indisponível.'};
   function show(data) {
     if(!states[data.state]) return;
+    if(data.state==='paused')el('torbox').open=true;
     el('torbox').hidden=false;
     el('manage').hidden=!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(owner);
     el('state').textContent=states[data.state][0];
@@ -25,14 +26,15 @@
       :states[data.state][1];
     el('audio-panel').hidden=data.state!=='ready'&&data.state!=='pending';
     el('check').hidden=el('remove').hidden=data.state==='off';
-    el('save').textContent=data.state==='off'?'Salvar e testar':'Substituir chave';
+    el('save').textContent=data.state==='off'?'Conectar TorBox':'Trocar chave';
   }
   async function submit(action) {
     const input=el('secret');
     const key=action==='save'?input.value.trim():undefined;
-    if(action==='save'&&!key){input.focus();el('notice').textContent='Cole a chave antes de salvar.';return;}
+    el('notice').classList.remove('error');
+    input.removeAttribute('aria-invalid');
+    if(action==='save'&&!key){input.setAttribute('aria-invalid','true');el('notice').classList.add('error');input.focus();el('notice').textContent='Informe a chave da API do TorBox.';return;}
     if(action==='remove'&&!confirm('Desligar o TorBox e apagar a chave desta configuração?')) return;
-    input.value='';
     const buttons=document.querySelectorAll('#manage button');
     for(const b of buttons) b.disabled=true;
     el('notice').textContent='Verificando…';
@@ -41,9 +43,15 @@
         body:JSON.stringify({action,key}),cache:'no-store'});
       if(!r.ok) throw Error();
       const data=await r.json();
+      input.value='';
       show(data);
-      el('notice').textContent=action==='remove'?'Chave removida.':action==='save'?'Chave salva na VPS.':'Verificação concluída.';
-    } catch {el('notice').textContent='Não foi possível concluir. Confira o link administrativo, a chave e a conexão.';}
+      el('notice').textContent=action==='remove'?'TorBox desconectado.':
+        data.state==='ready'?'TorBox conectado.':'Confira o estado da conexão.';
+    } catch {
+      el('notice').classList.add('error');
+      el('notice').textContent=action==='save'?'Não foi possível conectar. Confira a chave e tente novamente.':'Confira a conexão e tente novamente.';
+      if(action==='save')input.focus();
+    }
     finally {for(const b of buttons) b.disabled=false;}
   }
   el('scan').addEventListener('click',async()=>{

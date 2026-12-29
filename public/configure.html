@@ -2,11 +2,17 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Ideal Stremio • Sala de cinema</title><link rel="icon" href="/ideal.png"><link rel="stylesheet" href="/style.css">
+<title>Configurar addons • Ideal Stremio</title><link rel="icon" href="/ideal.png"><link rel="stylesheet" href="/style.css">
 <script defer src="/configure.js"></script><script defer src="/torbox.js"></script></head>
-<body><main>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true">
+<symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></symbol>
+<symbol id="screen" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M10 8l5 3-5 3z"/></symbol>
+</svg>
+<main>
 <header><div><img src="/ideal.png" alt="" width="38" height="38">Ideal Stremio</div>
-<h1>Cinema em casa</h1><p>O mesmo filme, do jeito que cada um gosta.</p></header>
+<h1>Configurar addons</h1></header>
 <section id="access" hidden>
 <h2>Abrir configuração</h2>
 <p>Cole o link privado de qualquer addon Ideal ou a chave de instalação fornecida pelo administrador. A chave do TorBox é diferente.</p>
@@ -17,45 +23,47 @@
 </form>
 </section>
 <section id="install" hidden>
-<h2>Instalar pelo Stremio Web</h2>
-<p>Cada botão abre uma nova aba. Confirme a instalação e volte aqui para instalar o outro addon. Salve esta página nos favoritos para voltar à mesma configuração.</p>
+<h2>Instalar no Stremio Web</h2>
+<p>Confirme na nova aba. Volte aqui para instalar o outro addon.</p>
 <form id="preferences">
 <label class="row">Resolução máxima
 <select name="max"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select></label>
-<label class="row"><input name="dual" type="checkbox" checked> Incluir versões com áudio duplo</label>
+<label class="row"><input name="dual" type="checkbox" checked> Incluir áudio duplo</label>
 </form>
-<fieldset id="dub"><legend>Ideal • Dublado</legend>
-<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar Dublado</a>
-<a class="app" aria-label="Abrir Dublado no aplicativo">Abrir no app</a>
-<button type="button" aria-label="Copiar link do Dublado">Copiar link</button></div>
-<input type="text" aria-label="Link privado do Dublado" readonly spellcheck="false">
+<div class="languages">
+<fieldset id="dub"><legend><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg>Áudio em português</legend>
+<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar Dublado<svg aria-hidden="true"><use href="#external"/></svg></a>
+<a class="app" aria-label="Abrir Dublado no aplicativo"><svg aria-hidden="true"><use href="#screen"/></svg>Abrir no app</a>
+<button type="button" aria-label="Copiar link do Dublado"><svg aria-hidden="true"><use href="#copy"/></svg>Copiar link</button></div>
+<details class="link"><summary aria-label="Ver link do Dublado">Ver link</summary><input type="text" aria-label="Link privado do Dublado" readonly spellcheck="false"></details>
 <output aria-live="polite"></output>
 </fieldset>
-<fieldset id="leg"><legend>Ideal • Legendado</legend>
-<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar Legendado</a>
-<a class="app" aria-label="Abrir Legendado no aplicativo">Abrir no app</a>
-<button type="button" aria-label="Copiar link do Legendado">Copiar link</button></div>
-<input type="text" aria-label="Link privado do Legendado" readonly spellcheck="false">
+<fieldset id="leg"><legend><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM6 12h3m4 0h5M6 16h7m4 0h1"/></svg>Legendas em português</legend>
+<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar Legendado<svg aria-hidden="true"><use href="#external"/></svg></a>
+<a class="app" aria-label="Abrir Legendado no aplicativo"><svg aria-hidden="true"><use href="#screen"/></svg>Abrir no app</a>
+<button type="button" aria-label="Copiar link do Legendado"><svg aria-hidden="true"><use href="#copy"/></svg>Copiar link</button></div>
+<details class="link"><summary aria-label="Ver link do Legendado">Ver link</summary><input type="text" aria-label="Link privado do Legendado" readonly spellcheck="false"></details>
 <output aria-live="polite"></output>
 </fieldset>
+</div>
 <details><summary>Perfil antigo com os dois idiomas</summary>
 <fieldset id="todos"><legend>Ideal • perfil combinado</legend>
-<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar perfil combinado</a>
-<a class="app" aria-label="Abrir perfil combinado no aplicativo">Abrir no app</a>
-<button type="button" aria-label="Copiar link do perfil combinado">Copiar link</button></div>
-<input type="text" aria-label="Link privado do perfil combinado" readonly spellcheck="false">
+<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar perfil combinado<svg aria-hidden="true"><use href="#external"/></svg></a>
+<a class="app" aria-label="Abrir perfil combinado no aplicativo"><svg aria-hidden="true"><use href="#screen"/></svg>Abrir no app</a>
+<button type="button" aria-label="Copiar link do perfil combinado"><svg aria-hidden="true"><use href="#copy"/></svg>Copiar link</button></div>
+<details class="link"><summary aria-label="Ver link do perfil combinado">Ver link</summary><input type="text" aria-label="Link privado do perfil combinado" readonly spellcheck="false"></details>
 <output aria-live="polite"></output>
 </fieldset>
 </details>
 </section>
-<section id="torbox" hidden>
-<div class="heading"><h2>TorBox opcional</h2><strong id="state">Consultando</strong></div>
+<details id="torbox" hidden>
+<summary>TorBox <span>Opcional</span><strong id="state">Consultando</strong></summary>
 <p id="detail" role="status"></p>
 <div id="manage" hidden>
 <label for="secret">Chave da API do TorBox</label>
-<input type="password" id="secret" placeholder="Cole a chave aqui" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">
-<div class="actions"><button type="button" id="save" class="primary">Salvar e testar</button>
-<button type="button" id="check">Verificar agora</button><button type="button" id="remove">Remover chave</button></div>
+<input type="password" id="secret" aria-describedby="notice" placeholder="Cole a chave aqui" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">
+<div class="actions"><button type="button" id="save" class="primary">Conectar TorBox</button>
+<button type="button" id="check">Verificar agora</button><button type="button" id="remove">Desconectar</button></div>
 <output id="notice" aria-live="polite"></output>
 <details id="audio-panel" hidden><summary>Verificar faixas de áudio</summary>
 <p>Use o ID IMDb do filme ou da série seguido da temporada e do episódio, por exemplo tt33043892:2:3. O Ideal verifica até cinco versões disponíveis no TorBox, com resolução de até 1080p. O TorBox pode registrá-las na sua conta. Cada leitura usa até 512 KiB.</p>
@@ -64,8 +72,8 @@
 <button type="button" id="scan">Analisar áudio</button>
 <output id="report" aria-live="polite"></output>
 </details>
-<p>A chave fica na VPS e vale só para os addons desta configuração. Guarde esta página nos favoritos para voltar e gerenciar sua conta.</p>
 </div>
-</section>
+</details>
+<p class="bookmark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Salve esta página nos favoritos para voltar à mesma configuração.</p>
 <footer>Ideal Stremio · 0.6.0</footer>
 </main></body></html>

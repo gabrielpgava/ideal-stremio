@@ -46,6 +46,7 @@ if (key === 'configure') {
         await navigator.clipboard.writeText(url.value);
         status.textContent = 'Link copiado.';
       } catch {
+        panel.querySelector('.link').open = true;
         url.focus();
         url.select();
         status.textContent = 'Copie o texto selecionado e cole no Stremio.';
