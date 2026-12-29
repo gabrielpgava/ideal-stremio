@@ -35,17 +35,20 @@ function* ebml(b,start=0,end=b.length){
   }
 }
 function mkv(b) {
-  const result={format:'MKV',audio:[],subtitles:[]};
+  const result={format:'MKV',video:false,audio:[],subtitles:[]};
   for(const [root,a,z] of ebml(b)) if(root===0x18538067)
     for(const [tag,j,k,complete] of ebml(b,a,z)) if(tag===0x1654ae6b&&complete){
       for(const [entry,s,e] of ebml(b,j,k)) if(entry===0xae){
-        let type,language,ietf,name;
+        let type,language,ietf,name,codec,video;
         for(const [key,p,q] of ebml(b,s,e)) {
           if(key===0x83) type=b[p];
+          if(key===0x86) codec=b.toString('utf8',p,q);
+          if(key===0xe0&&q>p) video=true;
           if(key===0x22b59c) language=b.toString('utf8',p,q);
           if(key===0x22b59d) ietf=b.toString('utf8',p,q);
           if(key===0x536e) name=b.toString('utf8',p,q);
         }
+        if(type===1&&video&&codec?.startsWith('V_'))result.video=true;
         if(type===2||type===17) result[type===2?'audio':'subtitles'].push(lang(ietf||language,name));
       }
       return result;
@@ -62,7 +65,7 @@ function* atoms(b,start=0,end=b.length) {
   }
 }
 function mp4(b) {
-  const result={format:'MP4',audio:[],subtitles:[]};
+  const result={format:'MP4',video:false,audio:[],subtitles:[]};
   for(const [tag,a,z] of atoms(b)) {
     if(tag!=='moov'||z>b.length) continue;
     for(const [t,j,k] of atoms(b,a,z)) if(t==='trak')
@@ -79,6 +82,7 @@ function mp4(b) {
             }
           }
         }
+        if(kind==='vide') result.video=true;
         if(kind==='soun')result.audio.push(lang(language));
         if(['text','subt','sbtl','clcp'].includes(kind))result.subtitles.push(lang(language));
       }
@@ -99,11 +103,13 @@ export async function probeTracks(request,url) {
     }
     total=+match[3];
     const parts=[];
+    let received=0;
     for await(const data of r.body){
       bytes+=data.length;
-      if(bytes>cap*2||bytes>start+cap) throw Error('range');
+      if(bytes>cap*2||(received+=data.length)>cap) throw Error('range');
       parts.push(data);
     }
+    if(received!==Number(match[2])-start+1)throw Error('range');
     return Buffer.concat(parts);
   }
   const b=await range(0);
@@ -116,8 +122,8 @@ export async function probeTracks(request,url) {
       if(offset>=cap&&offset<total) result=mp4(await range(offset));
     }
   }
-  if(!result?.audio.length) return {format:result?.format??'?',audio:[],subtitles:[],bytes};
-  return {...result,bytes};
+  if(!result?.video) throw Error('invalid video');
+  return {...result,total,bytes};
 }
 
 export function trackStore(directory) {

@@ -4,9 +4,9 @@
   const owner=new URLSearchParams(location.hash.slice(1)).get('torbox');
   const states={
     pending:['Verificação pendente','A próxima busca verificará a conta antes de usar o TorBox.'],
-    off:['Desligado','Com uma assinatura ativa, as opções em cache aparecem antes das fontes P2P.'],
+    off:['Desligado','Com uma assinatura ativa, os itens do índice podem ser verificados antes da reprodução.'],
     ready:['Ativo','Conta e acesso ao cache confirmados. Abra um título no Stremio e procure a marca TorBox.'],
-    paused:['Pausado','As fontes diretas seguem disponíveis.']
+    paused:['Pausado','As fontes sem validação de arquivo ficam ocultas.']
   };
   const reasons={key:'Chave recusada.',plan:'Confira se a assinatura paga está ativa.',
     limit:'O TorBox informou um limite de uso.',api:'A API está temporariamente indisponível.'};

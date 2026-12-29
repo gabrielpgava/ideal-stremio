@@ -80,30 +80,25 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     catch(err) { if (!fixed.length) throw err; dynamic=[]; }
     let batches=[...fixed,...dynamic];
     if (!torbox) return selectStreams(batches,options);
-    if(type==='series') {
-      const inspect=batches.flatMap(b=>b.streams.filter(x=>x._pack||x._unverified));
-      if(inspect.length) {
-        const files=await torbox.inspect(inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack))
-          .map(x=>x.infoHash),id);
-        batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
-          const f=files.get(s.infoHash);
-          if(!f) return s._pack?[]:[s];
-          const name=f.short_name??f.name??f.filename;
-          const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
-          if(s._unverified&&classify(item).kind!=='unknown') {
-            if(classify(item).kind==='leg'&&!/legendad|pt[. _-]?br/i.test(name)) return [s];
-            delete item._unverified;
-          }
-          return [item];
-        })}));
+    const inspect=batches.flatMap(b=>b.streams.filter(x=>x.infoHash));
+    const hashes=inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
+      Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash);
+    const files=await torbox.inspect(hashes,id);
+    batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
+      if(!s.infoHash)return [s];
+      const f=files.get(s.infoHash);
+      if(!f) return [];
+      const name=f.short_name??f.name??f.filename;
+      const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
+      if(s._unverified&&classify(item).kind!=='unknown') {
+        if(classify(item).kind==='leg'&&!/legendad|pt[. _-]?br/i.test(name)) return [s];
+        delete item._unverified;
       }
-    }
+      return [item];
+    })}));
     if(torbox.annotate) batches=torbox.annotate(batches,id);
-    const possible=selectStreams(batches,{...options,includeZero:true,maxPerGroup:40});
-    const hashes=possible.filter(s=>s.infoHash).map(s=>s.infoHash);
-    const cached=await torbox.cached(hashes);
-    return selectStreams(batches,{...options,cached,
-      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict)});
-
+    return selectStreams(batches,{...options,cached:new Set(files.keys()),
+      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict)})
+      .filter(s=>!s.infoHash&&!s.externalUrl);
   };
 }

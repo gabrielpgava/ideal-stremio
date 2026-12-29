@@ -27,7 +27,7 @@ test('Uma instalação separa filmes por idioma e mantém o link de reprodução
   assert.deepEqual((await get('catalog/movie/ideal-leg')).metas.map(x=>x.name),['Outra Vida','Sintel']);
   assert.equal((await get('catalog/movie/ideal-open/search=verao')).metas.length,1);
   assert.equal((await get('catalog/movie/ideal-open/skip=100')).metas.length,0);
-  assert.equal((await get('stream/movie/'+dub.metas[0].id)).streams[0].infoHash,'1'.repeat(40));
+  assert.deepEqual((await get('stream/movie/'+dub.metas[0].id)).streams,[]);
 });
 
 test('O arquivo de Dexter precisa corresponder à segunda temporada e ao episódio 3',()=>{

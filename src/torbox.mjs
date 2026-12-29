@@ -22,7 +22,7 @@ function video(files,id,strict) {
 export function torBox({request=fetch,directory,clock=Date.now}={}) {
   const path=directory&&join(directory,'torbox.local.json');
   const tracks=trackStore(directory);
-  const tickets=new Map(), pending=new Map();
+  const tickets=new Map(), pending=new Map(),blocked=new Set();
   let state,probe,revision=0;
   if(path) {
     try {
@@ -142,14 +142,14 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const result=await pending.get(k);
     return verifiedUntil>clock()?result:new Set();
   }
-  async function inspect(hashes,id) {
+  async function inspect(hashes,id,strict=false) {
     const found=new Map();
     const ids=[...new Set(hashes)].slice(0,24);
     if(!ids.length||!await verify()) return found;
     try {
       for(const item of await query(revision,ids,true)){
-        const file=episodeFile(item.files,id,true);
-        if(file) found.set(item.hash.toLowerCase(),file);
+        const file=episodeFile(item.files,id,strict);
+        if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
       }
     } catch {return new Map();}
     return found;
@@ -178,14 +178,22 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(!torrent?.files) torrent=await api(rev,'torrents/myitem',{id:tid,bypass_cache:true,files:true});
     if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false) throw miss;
     const file=video(torrent.files,id,entry.strict);
+    entry.ext=String(torrent.files.find(x=>x.id===file)?.name??'').split('.').pop().toLowerCase();
     entry.stage='link';
     const target=await api(rev,'torrents/requestdl',{torrent_id:tid,file_id:file,redirect:false});
     guard(rev);
     entry.stage='cdn';
     const cdn=new URL(target);
     if(cdn.protocol!=='https:'||cdn.username||cdn.password||cdn.port||
-       !/(^|\.)(torbox\.app|torboxcdn\.com|torboxcdn\.net)$/i.test(cdn.hostname)||
-       cdn.hostname==='api.torbox.app'||decodeURIComponent(cdn.href).includes(state.key)) throw miss;
+       !/(^|\.)(torbox\.app|torboxcdn\.com|torboxcdn\.net|tb-cdn\.cx)$/i.test(cdn.hostname)||
+       cdn.hostname==='api.torbox.app') throw miss;
+    entry.stage='metadados';
+    const report=await probeTracks(request,cdn.href);
+    guard(rev);
+    if(!report.video||(['mkv','webm'].includes(entry.ext)&&report.format!=='MKV')||
+       (['mp4','m4v'].includes(entry.ext)&&report.format!=='MP4')) throw Error('invalid video');
+    entry.report=report;
+    tracks.store(hash,id,report);
     return cdn.href;
   }
   async function play(ref) {
@@ -194,7 +202,13 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(entry.fresh>clock()) return entry.url;
     if(!entry.work) entry.work=resolve(entry,revision).then(url=>{
       entry.fresh=clock()+5*minute; entry.url=url; return url;
-    }).catch(()=>null).finally(()=>{delete entry.work;});
+    }).catch(e=>{
+      if(e?.message==='invalid video'||entry.stage==='arquivo') {
+        if(blocked.size>=1024) blocked.delete(blocked.values().next().value);
+        blocked.add(entry.hash);
+      }
+      return null;
+    }).finally(()=>{delete entry.work;});
     return entry.work;
   }
   function episode(ref) {
@@ -205,14 +219,32 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const entry=tickets.get(ref);
     if(!entry||!episode(ref)) return {stage:'expirado'};
     const existing=tracks.read(entry.hash,entry.id);
-    if(existing) return {...existing,saved:true};
+    if(existing?.video) return {...existing,saved:true};
     const target=await play(ref);
     if(!target) return {stage:entry.stage??'conta'};
-    try {
-      const report=await probeTracks(request,target);
-      tracks.store(entry.hash,entry.id,report);
-      return report;
-    } catch(e) {return {stage:e.message==='range'?'range':'leitura'};}
+    return entry.report;
   }
-  return {configure,status,cached,inspect,ticket,play,episode,scan,annotate:tracks.annotate};
+
+  // TorBox links may contain the user's key. Only send media bytes to the player.
+  async function media(ref,range,method,signal) {
+    if(range&&!/^bytes=(?:[0-9]{1,15}-[0-9]{0,15}|-[0-9]{1,15})$/.test(range))return null;
+    const target=await play(ref),entry=tickets.get(ref);
+    if(!target||!entry?.report?.video||blocked.has(entry.hash))return null;
+    const {format,total}=entry.report;
+    const headers={'Content-Type':format==='MKV'?'video/x-matroska':'video/mp4',
+      'Content-Disposition':'inline; filename="ideal.'+(format==='MKV'?'mkv':'mp4')+'"',
+      'Accept-Ranges':'bytes','Content-Length':String(total)};
+    if(method==='HEAD')return {status:200,headers};
+    const start=range?range.slice(6).split('-')[0]:'0';
+    const r=await request(target,{redirect:'error',signal,headers:{range:range||'bytes=0-','accept-encoding':'identity'}});
+    const match=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get('content-range'));
+    if(r.status!==206||!match||+match[3]!==total||(start!==''&&+match[1]!==+start)||
+       +match[2]>=total||+match[2]<+match[1]||!r.body||(!range&&+match[2]!==total-1)) {
+      await r.body?.cancel();return null;
+    }
+    headers['Content-Length']=String(+match[2]-+match[1]+1);
+    if(range) headers['Content-Range']=match[0];
+    return {status:range?206:200,headers,body:r.body};
+  }
+  return {configure,status,cached,inspect,ticket,play,episode,scan,media,annotate:tracks.annotate};
 }

@@ -35,6 +35,7 @@ restore() {
 trap restore EXIT HUP INT TERM
 install -m0644 src/*.mjs "$app/src/"
 install -m0644 public/* "$app/public/"
+rm -f "$app/public/watch.js" "$app/public/watch.html"
 install -m0644 deploy/ideal-stremio.service "$unit"
 systemctl daemon-reload
 systemctl restart ideal-stremio
@@ -45,7 +46,7 @@ curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:7000/h
   const base="http://127.0.0.1:7000/"+key;
   const get=async p=>(await fetch(base+p,{signal:AbortSignal.timeout(5000)})).json();
   const manifest=await get("/todos/1080/dual/manifest.json");
-  if(native && (manifest.version!=="0.5.0" || (await get("/torbox")).state==="disabled")) process.exit(1);
+  if(native && (manifest.version!=="0.5.1" || (await get("/torbox")).state==="disabled")) process.exit(1);
   console.log(" OK",manifest.version);'
 systemctl is-active --quiet ideal-stremio
 trap - EXIT HUP INT TERM

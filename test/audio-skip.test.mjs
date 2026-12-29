@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
+import {episodeFile} from '../src/episodes.mjs';
 import {probeTracks,lang,trackStore} from '../src/audio.mjs';
 import {selectStreams} from '../src/filter.mjs';
 import {markers,withChapters} from '../src/segments.mjs';
@@ -10,7 +9,7 @@ test('O leitor limita a faixa e distingue trilha de áudio de legenda',async()=>
   const one=(hex,bytes)=>Buffer.concat([Buffer.from(hex,'hex'),Buffer.from([128+bytes.length]),bytes]);
   const track=(type,language)=>one('ae',Buffer.concat([one('83',Buffer.from([type])),one('22b59d',Buffer.from(language))]));
   const data=Buffer.concat([one('1a45dfa3',Buffer.alloc(0)),one('18538067',
-    one('1654ae6b',Buffer.concat([track(2,'en'),track(17,'pt-BR')])) )]);
+    one('1654ae6b',Buffer.concat([one('ae',Buffer.concat([one('83',Buffer.from([1])),one('86',Buffer.from('V_AV1')),one('e0',Buffer.from([1]))])),track(2,'en'),track(17,'pt-BR')])) )]);
   const result=await probeTracks(async(_,options)=>{
     assert.equal(options.headers.Range,'bytes=0-262143');
     return new Response(data,{status:206,headers:{'content-range':'bytes 0-'+(data.length-1)+'/1000000'}});
@@ -36,23 +35,17 @@ test('Escolhe intervalos seguros e ignora tempos incompatíveis',()=>{
   assert.equal(markers({SkipDB:{segments:{intro:seg(0,32000,'exact')}}},15).length,0);
   const options=withChapters([{name:'Ideal • Legendado\n1080p • TorBox',description:'X',url:'https://example.test/play/123'}],result);
   assert.match(options[0].title,/03:12/);
-  assert.equal(options[1].externalUrl,'https://example.test/watch/123');
+  assert.equal(options.length,1);
+  assert.equal(options[0].externalUrl,undefined);
 });
 
-test('O player só pula ao clicar no botão visível no tempo certo',async()=>{
-  const fake=()=>({addEventListener(k,fn){this[k]=fn;}});
-  const v={...fake(),duration:3333,currentTime:0,readyState:1};
-  const controls={video:v,'#jump':fake(),'#full':fake(),'#start':fake(),'#summary':fake()};
-  const response={times:[{key:'recap',start:0,end:85000,source:'IntroDB'},
-    {key:'intro',start:86000,end:192000,source:'IntroDB'}]};
-  runInNewContext(readFileSync('public/watch.js','utf8'),{
-    document:{querySelector:key=>controls[key]},location:{pathname:'/watch/test'},
-    fetch:async()=>({ok:true,json:async()=>response})
-  });
-  await new Promise(r=>setImmediate(r));
-  const btn=controls['#jump'];
-  assert.equal(btn.textContent,'Pular resumo');btn.click();assert.equal(v.currentTime,85);
-  assert.equal(btn.hidden,true);v.currentTime=86;v.timeupdate();
-  assert.equal(btn.textContent,'Pular abertura');btn.click();assert.equal(v.currentTime,192);
-  assert.equal(btn.hidden,true);
+test('Bloqueia executáveis, atalhos, controles bidi e pacotes contaminados',async()=>{
+  for(const name of ['a.exe','a.mp4.exe','a.eXe.mkv','a.lnk','a.cmd','a.iso','a.scr','a.\u202eexe.mkv','t.exe .mp4','a%2eexe.mkv']){
+    assert.equal(episodeFile([{name}],'tt1234567'),null);
+    assert.equal(episodeFile([{name:'a.mkv'},{name}],'tt1234567'),null);
+  }
+  for(const data of [Buffer.from('not a video'),Buffer.from('1a45dfa380','hex')]){
+    await assert.rejects(probeTracks(async()=>new Response(data,{status:206,
+      headers:{'content-range':'bytes 0-'+(data.length-1)+'/1000000'}})),/invalid video/);
+  }
 });

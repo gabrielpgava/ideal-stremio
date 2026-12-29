@@ -14,6 +14,12 @@ function setup(t) {
   const directory=mkdtempSync(join(tmpdir(),'ideal-test-'));
   t.after(()=>rmSync(directory,{recursive:true,force:true}));
   const c={directory,now:Date.now(),calls:[],plan:1,clock:()=>c.now,request:async (u,opts)=>{
+    if(typeof u==='string'&&u.startsWith('https://demo.tb-cdn.cx/')) {
+      const data=Buffer.from('1a45dfa38018538067951654ae6b90ae8e8381018685565f415631e08101','hex');
+      const video=Buffer.concat([data,Buffer.alloc(262144-data.length)]);
+      const chunk=opts.headers.range?video.subarray(0,4):video;
+      return new Response(chunk,{status:206,headers:{'content-range':'bytes 0-'+(chunk.length-1)+'/1000000'}});
+    }
     const method=u.pathname.split('/').pop();
     c.calls.push(method);
     if(u.hostname!=='api.torbox.app') throw Error('host inesperado');
@@ -21,20 +27,20 @@ function setup(t) {
     if(c.fail===method) return Response.json({success:false,error:c.error??'ACTIVE_LIMIT'},
       {status:c.code??200,headers:{'retry-after':c.wait??'0'}});
     if(method==='me') return ok({plan:c.plan,premium_expires_at:c.expiry});
-    if(method==='checkcached') return ok(u.searchParams.get('hash').includes(hash)?[{hash}]:[]);
+    if(method==='checkcached') return ok(u.searchParams.get('hash').includes(hash)?[{hash,files:[{name:'film.mkv'}]}]:[]);
     if(method==='createtorrent'){
       assert.equal(opts.body.get('add_only_if_cached'),'true');
       assert.equal(opts.body.get('seed'),'3');
       assert.equal(opts.body.get('magnet'),'magnet:?xt=urn:btih:'+hash);
       return ok({torrent_id:42});
     }
-    if(method==='myitem') return ok({hash,id:42,files:c.files??[{id:0,name:'film.mp4'}]});
+    if(method==='myitem') return ok({hash,id:42,files:c.files??[{id:0,name:'film.mkv'}]});
     if(method==='requestdl') {
       assert.equal(u.searchParams.get('token'),key);
       assert.equal(u.searchParams.get('torrent_id'),'42');
       assert.equal(u.searchParams.get('file_id'),String(c.file??0));
       assert.equal(opts.redirect,'error');
-      return ok('https://cdn.torbox.app/file.mp4');
+      return ok('https://demo.tb-cdn.cx/'+key+'/file.mkv');
     }
     throw Error('Método inesperado');
   }};
@@ -42,10 +48,10 @@ function setup(t) {
   return c;
 }
 
-test('Chave restrita ao administrador, cache com zero seeds, redirecionamento só na reprodução',async t=>{
+test('Chave restrita ao administrador, cache com zero seeds, reprodução por intervalos sem revelar credenciais',async t=>{
   const c=setup(t),owner='f'.repeat(40),secret='b'.repeat(48);
   const server=app({key:secret,native:true},async(u,opts)=>{
-    if(u.hostname==='api.torbox.app') return c.request(u,opts);
+    if(typeof u==='string'||u.hostname==='api.torbox.app') return c.request(u,opts);
     if(u.hostname!=='api.knaben.org') throw Error();
     return Response.json({hits:['a','b','c'].map((s,i)=>({hash:s.repeat(40),seeders:[7,0,4][i],
       title:'Sintel 2010 Dublado '+(i===1?'720p':'1080p')}))});
@@ -69,16 +75,18 @@ test('Chave restrita ao administrador, cache com zero seeds, redirecionamento s�
   for(const value of [owner,secret,key]) assert.ok(!JSON.stringify(result).includes(value));
   assert.match(result.streams[0].name,/Dublado.*\n720p.*TorBox/);
   assert.ok(!result.streams[0].infoHash);
-  assert.deepEqual(result.streams.filter(x=>x.infoHash).map(x=>x.infoHash[0]),['a','c']);
-  const play=()=>fetch(result.streams[0].url,{redirect:'manual'});
+  assert.deepEqual(result.streams.filter(x=>x.infoHash).map(x=>x.infoHash[0]),[]);
+  const play=()=>fetch(result.streams[0].url,{redirect:'manual',headers:{Range:'bytes=0-3'}});
   const res=await Promise.all([play(),play()]);
-  assert.equal(res[0].status,302);
-  assert.equal(res[0].headers.get('location'),'https://cdn.torbox.app/file.mp4');
+  assert.equal(res[0].status,206);
+  assert.equal(res[0].headers.get('location'),null);
+  assert.equal(res[0].headers.get('content-range'),'bytes 0-3/1000000');
+  assert.equal(Buffer.from(await res[0].arrayBuffer()).toString('hex'),'1a45dfa3');
   assert.equal(c.calls.filter(x=>x==='createtorrent').length,1);
   c.fail='checkcached';
   const paused=await (await fetch(path)).json();
   assert.ok(!paused.streams.some(x=>x.name.includes('TorBox')));
-  assert.ok(paused.streams.some(x=>x.infoHash));
+  assert.ok(!paused.streams.some(x=>x.infoHash));
   assert.equal((await play()).status,503);
   const status=await fetch(base+'/torbox');
   assert.equal(status.headers.get('access-control-allow-origin'),null);
@@ -135,7 +143,7 @@ test('Uma perda de cache afeta só o item, seleção de episódio é exata e lim
   c.fail='createtorrent';c.code=404;c.error='DOWNLOAD_NOT_CACHED';
   assert.equal(await c.box.play(link()),null);
   assert.equal(c.box.status().state,'ready');
-  c.fail='';c.files=[{id:3,name:'x.S02E01.mkv'},{id:8,name:'x.S02E03.mp4'}];c.file=8;
+  c.fail='';c.files=[{id:3,name:'x.S02E01.mkv'},{id:8,name:'x.S02E03.mkv'}];c.file=8;
   assert.ok(await c.box.play(link()));
   c.fail='requestdl';c.error='DAILY_BANDWIDTH_LIMIT_EXCEEDED';c.code=429;
   assert.equal(await c.box.play(link()),null);

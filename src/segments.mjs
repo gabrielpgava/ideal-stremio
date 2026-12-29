@@ -52,17 +52,8 @@ export function withChapters(streams,times) {
   if(!times.length) return streams;
   const line=times.map(x=>(x.key==='intro'?'Abertura':'Resumo')+' até '+fmt(x.end)).join(' · ');
   const source=[...new Set(times.map(x=>x.source))].join('/');
-  const appended=[],seen=new Set();
-  const result=streams.map(s=>{
+  return streams.map(s=>{
     const text=s.description+'\n'+line+' · '+source;
-    const kind=s.name.split('\n')[0];
-    if(s.url&&s.name.endsWith('• TorBox')&&!seen.has(kind)){
-      seen.add(kind);
-      appended.push({name:'Ideal • Player web\n'+s.name.split('\n')[1],
-        title:kind+' · Pular resumo ou abertura',description:kind+' · Pular resumo ou abertura\n'+line+' · '+source,
-        externalUrl:s.url.replace('/play/','/watch/')});
-    }
     return {...s,title:text,description:text};
   });
-  return [...result,...appended];
 }

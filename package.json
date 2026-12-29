@@ -1,6 +1,6 @@
 {
   "name": "ideal-stremio",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "engines": { "node": ">=20.19" },
@@ -9,6 +9,6 @@
     "start": "node src/server.mjs",
     "demo": "node scripts/demo.mjs",
     "test": "node --test",
-    "check": "node --check scripts/setup.mjs && node --check src/server.mjs && node --check public/configure.js && node --check public/torbox.js && node --check public/watch.js && node --test --test-concurrency=1"
+    "check": "node --check scripts/setup.mjs && node --check src/server.mjs && node --check public/configure.js && node --check public/torbox.js && node --test --test-concurrency=1"
   }
 }

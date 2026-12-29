@@ -8,7 +8,7 @@ try{
   const owner=readFileSync(dir+'owner','utf8').trim();
   const origin='http://127.0.0.1:7000';
   const r=await fetch(origin+'/'+key+'/torbox',{method:'POST',headers:{'content-type':'application/json',origin,
-    'x-ideal-owner':owner},body:JSON.stringify({action:'scan',id})});
+    'x-ideal-owner':owner},body:JSON.stringify({action:'scan',id,limit:Number(process.argv[3])})});
   if(!r.ok)throw Error();
   const {reports,status}=await r.json();
   console.log('TorBox',status.state,status.reason??'',reports.length);

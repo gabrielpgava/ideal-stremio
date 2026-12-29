@@ -1,4 +1,4 @@
-import {episodeMatch} from './episodes.mjs';
+import {episodeMatch,suspicious} from './episodes.mjs';
 import {classify} from './filter.mjs';
 
 export function decodeTitle(title) {
@@ -57,7 +57,7 @@ export function matches(title,media) {
 }
 
 function candidate(row,media) {
-  if (!row || typeof row.title!=='string' || row.title.length>500 ||
+  if (!row || typeof row.title!=='string' || row.title.length>500 || suspicious(row.title) ||
       !/^[a-f0-9]{40}$/i.test(row.hash) || /^0+$/.test(row.hash) ||
       !Number.isSafeInteger(+row.seeds) || +row.seeds<0 ) return [];
   const match=media.episode?episodeMatch(row.title,media):matches(row.title,media);

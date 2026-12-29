@@ -1,3 +1,4 @@
+import {suspicious} from './episodes.mjs';
 import {classify} from './filter.mjs';
 import {get,decodeTitle} from './indexes.mjs';
 
@@ -15,7 +16,7 @@ function release(row,kind) {
      !/^[a-f0-9]{40}$/i.test(row.info_hash)||!(Number(row.seeders)>0)) return;
   const title=decodeTitle(row.name);
   const match=/^(.{1,140}?)[ ._([\-]+((?:19|20)\d{2})\b/.exec(title);
-  if(!match||/\b(?:s\d+e\d+|s\d{2}|pack|coleção|trailer|xxx|hdcam|camrip|telesync|pt[- .]?pt)\b/i.test(title)) return;
+  if(!match||suspicious(title)||/\b(?:s\d+e\d+|s\d{2}|pack|coleção|trailer|xxx|hdcam|camrip|telesync|pt[- .]?pt)\b/i.test(title)) return;
   const name=clean(match[1]).replace(/[-[( ]+$/,'').trim();
   if(!name||/[<>]/.test(name)) return;
   const stream={title,infoHash:row.info_hash.toLowerCase(),_seeds:Number(row.seeders),
