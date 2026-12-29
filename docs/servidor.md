@@ -34,6 +34,14 @@ O servidor verifica até 96 candidatos distintos por ficha em quatro lotes de at
 
 No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, dual-audio e transporte, sem guardar histórico familiar.
 
+### Antecipação de episódios
+
+Quando o Stremio solicita as fontes de um episódio nos dois addons, o Ideal reutiliza os anúncios da série por até dez minutos. A capa em um catálogo de terceiros não gera um aviso ao Ideal. O calendário de episódios regulares já lançados vem do [TVmaze](https://www.tvmaze.com/api), sob licença [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/). O servidor confere o IMDb antes de usar a ordem dos episódios.
+
+O próximo episódio tem prioridade, inclusive ao mudar de temporada. Para limitar o trabalho da VPS, a ficha prepara buscas específicas para até outros 24 episódios, uma a cada cinco segundos, depois do próximo. Séries longas compartilham o índice geral. Ao abrir uma ficha distante, a busca direta tem prioridade. O servidor guarda até oito séries e 96 pesquisas em memória por instalação. A fila é interrompida na pausa da conta.
+
+Essa preparação não consulta o TorBox nem consome vagas de análise. Cada ficha ainda precisa confirmar o arquivo e o idioma. Uma versão nova pode aparecer ao reabrir a ficha. Se o calendário falhar, a consulta direta continua disponível.
+
 ### Disponibilidade e segurança
 
 Uma capa no catálogo não garante que uma cópia em cache esteja disponível. O servidor de produção usa o modo nativo, exige TorBox para os resultados dos índices e não entrega P2P diretamente. Sem o TorBox permanecem apenas as fontes independentes de teste. Entradas com extensão perigosa, listas ambíguas ou sem arquivo elegível são descartadas. Os formatos verificados no caminho TorBox são MKV, WebM, MP4 e M4V. Antes de servir o arquivo, o servidor exige uma faixa de vídeo no cabeçalho do contêiner. Uma extensão ou um cabeçalho válido por si só não elimina todo risco. Mantenha o cliente atualizado.
@@ -58,7 +66,7 @@ As fichas podem iniciar a verificação em segundo plano quando o servidor receb
 
 A análise dá preferência aos itens registrados. Antes de qualquer novo cadastro, o servidor reserva uma vaga no arquivo privado `audio-quota.local.json`. A análise manual compartilha a cota quando esse controle está ativo. Uma tentativa sem confirmação também conta, para evitar repetições. Em cada janela móvel de 24 horas, a análise pode registrar até dois arquivos por filme ou episódio e até cinco no total por instalação, somando os dois addons. Uma nova configuração com conta própria inicia esse controle automaticamente. Na instalação original, a análise automática exige que o administrador inicialize uma única vez esse arquivo com uma lista JSON vazia e permissão 0600 no diretório de estado do serviço. Preserve o arquivo nas atualizações. Um controle ausente ou inválido impede a análise automática.
 
-O diagnóstico `node scripts/check-options.mjs tt33043892:2:3` mostra as quantidades por idioma na instalação original da VPS. Ele sinaliza a consulta como pré-carregamento para não registrar vídeos. Não exibe dados da biblioteca nem links de reprodução.
+O diagnóstico `node scripts/check-options.mjs tt33043892:2:3` mostra as quantidades por idioma na instalação original da VPS. Ele sinaliza a consulta como pré-carregamento para não registrar vídeos. Não exibe dados da biblioteca nem links de reprodução. Na VPS, acrescente `--coverage` para conferir se o índice estava pronto e contar por origem os anúncios, os itens em cache, os arquivos aceitos e as análises já salvas. Esse diagnóstico exige a credencial local de administração e não gera links de vídeo.
 
 Na administração, abra **Verificar faixas de áudio** e informe um ID IMDb, por exemplo tt33043892:2:3. A ação manual consulta até cinco opções em cache a 1080p e pode registrá-las na conta TorBox. A inspeção pede até 256 KiB no início e, para MP4 e M4V, até oito trechos adicionais de 32 KiB. O limite total é de 512 KiB, com prazo compartilhado de 15 segundos. Falhas de leitura são tratadas como indisponibilidade. Os dados persistidos em tracks.local.json incluem um identificador derivado do arquivo e episódio e as línguas encontradas. Português sem região não confirma dublagem brasileira.
 

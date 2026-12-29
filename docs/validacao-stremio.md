@@ -149,3 +149,21 @@ Amostras durante a atualização. Na medição final, os dois filtros juntos lev
 - Em 2160p, o player iniciou em inglês. Selecionei Português (Brasil), ouvi a dublagem e vi o vídeo avançar de 45:46 a 45:53. Voltei a 45:43 e a reprodução prosseguiu. Por Legendado, houve retomada em 45:54. Após recuar, ouvi o inglês e vi a tradução com a faixa completa em português brasileiro, separada da legenda forçada.
 - Em 1080p, vi imagem e avanço de 45:58 a 46:03 e as duas faixas no menu. O trecho curto desta rodada não permitiu confirmar a fala novamente. A duração de 56:42 difere dos 55:32 da edição de 2160p. Mudar de versão pode alterar a cena na retomada.
 - T02E04 terminou de carregar sem cartão Ideal. O teste não comprovou avanço automático. A verificação de Sintel está na rodada anterior.
+
+## Indexação de séries na revisão 5606766
+
+O Ideal 0.6.0 passou a reaproveitar os anúncios da série e a priorizar o episódio seguinte assim que recebe os pedidos dos dois idiomas. Antes, essa preparação dependia do início da reprodução. No teste local com índices públicos e TorBox simulado, o episódio 4 iniciou as buscas do 5, 6 e 7 em ordem. IMDb, Wikidata, EZTV e o índice brasileiro receberam uma consulta cada entre os quatro episódios.
+
+Pelo Termix, conferi a assinatura do pacote, o backup e os arquivos instalados. Passaram os 66 testes no Mac e no Debian. Saúde positiva após a segunda tentativa no reinício, Ideal e Caddy ativos, TorBox pronto e cinco reservas nas últimas 24 horas, sem aumento durante a preparação.
+
+Abri T02E03 no Stremio Desktop 5.1.33. Antes de abrir outro episódio, o diagnóstico da VPS encontrou os índices prontos de T02E04 a T02E09. Os tempos abaixo medem a consulta dos dois filtros da API após a preparação. O TorBox voltou a conferir os arquivos.
+
+| Dexter T02 | Em cache | Passaram na triagem | Dublado / Legendado | Tempo | Desktop |
+| --- | ---: | ---: | --- | ---: | --- |
+| E03 | — | — | 2 / 2 | 1.048 ms | Ideal em primeiro e segundo, 2160p e 1080p em cada grupo |
+| E04 | 18 | 11 | 0 / 0 | 835 ms | Ficha carregada sem Ideal |
+| E05 | 19 | 14 | 0 / 0 | 557 ms | Ficha carregada sem Ideal |
+| E06 | 14 | 11 | 1 provável / 0 | 261 ms | Conferência desta revisão apenas pela API |
+| E07, E08, E09 | 14, 14, 12 | 11, 10, 11 | — | — | Apenas diagnóstico da preparação |
+
+Em E04 e E05, os candidatos do índice brasileiro e do BitSearch em português não passaram pela seleção do arquivo. Em E04, uma edição dupla já analisada não comprovou dublagem brasileira nem a combinação de áudio original e legenda em português. Em E05, três edições duplas ficaram sem análise. A cota estava completa. Em E06, a fonte brasileira passou e o idioma anunciado ainda requer confirmação. A busca antecipada não registra vídeos e não garante continuidade. Nesta revisão testei a navegação. A evidência de reprodução de E03 está na seção anterior.

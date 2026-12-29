@@ -4,4 +4,4 @@
 - [x] 1.3 Cobrir a ausência de chamadas de mídia, retomada de consulta direta e falhas do calendário.
 ## 2. Verificação
 - [x] 2.1 Executar os testes e verificar a sequência em ambiente isolado.
-- [ ] 2.2 Conferir a VPS pelo Termix, comparar as fichas de Dexter e retestar o Desktop.
+- [x] 2.2 Conferir a VPS pelo Termix, comparar as fichas de Dexter e retestar o Desktop.
