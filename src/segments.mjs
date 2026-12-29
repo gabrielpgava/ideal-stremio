@@ -51,9 +51,5 @@ export function segmentService(request) {
 export function withChapters(streams,times) {
   if(!times.length) return streams;
   const line=times.map(x=>(x.key==='intro'?'Abertura':'Resumo')+' até '+fmt(x.end)).join(' · ');
-  const source=[...new Set(times.map(x=>x.source))].join('/');
-  return streams.map(s=>{
-    const text=s.description+'\n'+line+' · '+source;
-    return {...s,description:text};
-  });
+  return streams.map(s=>({...s,description:s.description+'\n'+line}));
 }

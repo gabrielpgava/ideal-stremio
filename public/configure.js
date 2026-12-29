@@ -18,7 +18,7 @@ form.addEventListener('change',update);
 document.querySelector('#copy').addEventListener('click',async()=>{
   try {
     await navigator.clipboard.writeText(url.value);
-    statusLine.textContent = 'Link copiado. Cole na busca de addons do Stremio.';
+    statusLine.textContent = 'Link copiado. Cole na busca de complementos do Stremio.';
   } catch {
     url.focus(); url.select();
     statusLine.textContent = 'Copie o texto selecionado e cole no Stremio.';

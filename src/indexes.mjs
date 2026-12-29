@@ -34,11 +34,17 @@ export async function get(request,base,params={},format='json') {
 }
 
 export async function localized(request,id) {
-  if(!/^tt\d{5,12}$/.test(id)) return [];
+  if(!/^tt\d{5,12}$/.test(id)) return {aliases:[]};
   const data=await get(request,'https://query.wikidata.org/sparql',{format:'json',
-    query:'SELECT ?name WHERE { ?item wdt:P345 "'+id+'" ; rdfs:label ?name . FILTER(LANG(?name) IN ("pt-br","pt")) } LIMIT 2'});
-  return data.results.bindings.sort((a,b)=>b.name['xml:lang'].length-a.name['xml:lang'].length)
-    .map(x=>x.name.value).filter(s=>typeof s==='string' && s.length<=185);
+    query:'SELECT DISTINCT ?name ?lang WHERE { ?item wdt:P345 "'+id+'" . '+
+      'OPTIONAL { ?item rdfs:label ?name . FILTER(LANG(?name) IN ("pt-br","pt")) } '+
+      'OPTIONAL { ?item wdt:P364/wdt:P218 ?lang } } LIMIT 10'});
+  const rows=data.results.bindings;
+  const aliases=rows.map(x=>x.name).filter(n=>typeof n?.value==='string'&&n.value.length<=185)
+    .sort((a,b)=>Number(b['xml:lang']==='pt-br')-Number(a['xml:lang']==='pt-br')).map(n=>n.value);
+  const languages=new Set(rows.map(x=>x.lang?.value));
+  const [original]=languages;
+  return {aliases:[...new Set(aliases)],original:languages.size===1&&/^[a-z]{2}$/.test(original)?original:undefined};
 }
 
 // Match the whole movie title and year or a single, unambiguous episode.
@@ -69,6 +75,7 @@ function candidate(row,media) {
     item.title+=' • Legendado';
     item.subtitles=[sintelPT];
   }
+  item._original=media.original;
   const info=classify(item);
   if (match==='pack') item._pack=true;
   if (info.kind==='unknown') {

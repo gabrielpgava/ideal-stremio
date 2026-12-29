@@ -10,8 +10,10 @@ export function classify(stream) {
   // A subtitle marker or flag in a subtitle list is not evidence of Brazilian audio.
   const audio = text.replace(/\b(?:legendas?|subs?|subtitles?|legendad[oa]s?)\b[^\n|]*/g,'');
   const explicitDub = /\bdublad[oa]s?\b|\[d\]|\b(?:dub|audio)[ .:-]*(?:pt[. -]?br|portugues brasileiro|br)\b/.test(audio);
-  const pt = /\b(?:pt[. -]?br|portugues brasileiro|brazilian portuguese|brazilian)\b|🇧🇷/.test(audio);
-  const dub = explicitDub || (pt && (!sub || dual));
+  const portugal=/\b(?:pt[. -]?pt|portugues de portugal|european portuguese)\b/.test(audio);
+  const pt = /\b(?:pt[. -]?br|portugues brasileiro|brazilian portuguese)\b/.test(audio);
+  const subtitleOnly=/\bpt[. -]?br[. :-]*(?:subs?|subtitles?|legendas?)\b/.test(text);
+  const dub = !portugal && (explicitDub || (pt && !subtitleOnly && (!sub || dual)));
   const kind = dub ? 'dub' : sub ? 'leg' : 'unknown';
   return { kind, height, dual };
 }
@@ -26,7 +28,53 @@ function identity(s) {
   if (typeof s.externalUrl === 'string' && /^https:\/\//i.test(s.externalUrl)) return 'ext:' + s.externalUrl;
 }
 
-export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGroup=5, includeZero=false, cached=new Set(), playback, episodes=false }) {
+const names=new Intl.DisplayNames('pt-BR',{type:'language',fallback:'none'});
+function languageName(code) {
+  if(code==='pt-BR')return 'português do Brasil';
+  if(code==='pt-PT')return 'português de Portugal';
+  if(typeof code!=='string')return;
+  const base=code.split('-')[0];
+  if(/^[a-z]{2,3}$/.test(base)&&!['und','mul','zxx'].includes(base))return names.of(base);
+}
+
+// Only neutral releases can use the work's original language as a hint.
+function probableAudio(s) {
+  const text=normalize([s.title,s.behaviorHints?.filename].join(' ')).replaceAll('_',' ');
+  if(/\b(?:dual|multi|dublad[oa]|dubbed|subs?|subtitles?|legendas?|pt|por|ptbr)\b/.test(text))return;
+  const tags={eng:'en',english:'en',ingles:'en',ita:'it',italian:'it',italiano:'it',
+    esp:'es',spa:'es',spanish:'es',espanol:'es',jpn:'ja',japanese:'ja',fre:'fr',french:'fr',ger:'de',german:'de'};
+  const codes=new Set(text.split(/[^a-z]+/).map(word=>tags[word]).filter(Boolean));
+  if(codes.size>1)return;
+  const [code]=codes;
+  return languageName(code??(s._unverified?s._original:null));
+}
+
+function audioCard(s,kind,dual) {
+  const tracks=s._audio;
+  const audio=[...new Set((tracks?.audio??[]).map(languageName).filter(Boolean))];
+  const subtitle=tracks?.subtitles.some(x=>x==='pt'||x==='pt-BR');
+  const details=[];
+  let text,rank=audio.length?2:1;
+  if(kind==='dub'||kind==='leg'){
+    text=kind==='dub'?'Dublado':'Legendado';
+    if(!tracks&&s.infoHash&&!s.subtitles?.length)text+=' (provável)';
+  } else if(audio.length) {
+    text=audio[0][0].toUpperCase()+audio[0].slice(1);
+  } else {
+    const hint=!tracks&&probableAudio(s);
+    if(!hint)rank=0;
+    text=hint?hint[0].toUpperCase()+hint.slice(1)+' provável':'Confira o áudio';
+  }
+  if(audio.length>1) {
+    const pair=audio.slice(0,2).join(' e ');
+    details.push(pair[0].toUpperCase()+pair.slice(1)+(audio.length>2?' e mais':''));
+  } else if(kind==='leg'&&audio.length)details.push('Áudio em '+audio[0]);
+  else if(dual&&!tracks)details.push('Escolha o áudio ao assistir');
+  if(subtitle)details.push('Legenda em português');
+  return {text,details,rank};
+}
+
+export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGroup=5, includeZero=false, cached=new Set(), playback, episodes=false, episode='' }) {
   const unique = new Map();
   for (const { label, streams } of batches) {
     for (const s of streams) {
@@ -59,24 +107,22 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     if (mode !== 'todos' && mode !== kind) continue;
     const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
       x.height <= ceiling && (allowDual || !x.dual))
-      .sort((a,b)=>b.height-a.height || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
+      .map(x=>({...x,card:audioCard(x.s,kind,x.dual)}))
+      .sort((a,b)=>b.card.rank-a.card.rank || b.height-a.height || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
     const fast=group.filter(x=>x.s.infoHash && cached.has(x.s.infoHash)).slice(0,maxPerGroup);
     const direct=group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup);
-    for (const { s,height,dual,label,seeds,accelerated } of [
+    for (const { s,height,dual,label,seeds,accelerated,card } of [
       ...fast.map(x=>({...x,accelerated:true})),...direct
     ]) {
-      const languages=s._audio?.audio??[];
-      const language=kind==='dub'?'Dublado':kind==='leg'?'Legendado':
-        languages.includes('pt')?'Português sem região':languages.includes('pt-PT')?'Português de Portugal':
-        languages.length&&!languages.includes('und')?'Áudio '+[...new Set(languages)].join('/').toUpperCase():'Idioma não confirmado';
-      const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Resolução não informada';
-      const bytes = s.behaviorHints?.videoSize ?? s._sizeBytes;
-      const size = ['number','string'].includes(typeof bytes) ? Number(bytes) : 0;
-      const description = [s._audio?'Faixas '+[...new Set(languages)].join(' / ').toUpperCase()+
-        (s._audio.subtitles.some(x=>x==='pt'||x==='pt-BR')?' • Legenda PT':''):kind==='unknown'?'Confira áudio e legendas no player':'',accelerated?'TorBox • Em cache':s.infoHash?'P2P':'',label, dual ? 'Dual • selecione a faixa de áudio' : '',
-        size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
-        seeds>=0 ? seeds+' seed'+(seeds===1?'':'s'):'', s.ytId ? 'YouTube' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
-      const item = {name: 'Ideal • ' + language + '\n' + quality, description};
+      const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Vídeo';
+      const size = Number(s.behaviorHints?.videoSize ?? s._sizeBytes);
+      const suggested=accelerated&&fast.length>1&&s===fast[0].s;
+      const info = [suggested?'Sugestão':'',episode,
+        size>0&&Number.isFinite(size)?(size/1073741824).toFixed(2).replace('.',',')+' GB':'',
+        seeds>=0?seeds+(seeds===1?' fonte':' fontes'):'',
+        accelerated?'':label,s.externalUrl?'Abrir no navegador':''].filter(Boolean).join(' · ');
+      const description = [info,card.details.join(' · ')].filter(Boolean).join('\n');
+      const item = {name: 'Ideal • ' + card.text + '\n' + quality, description};
       const locator = s.url ? 'url' : s.infoHash ? 'infoHash' : s.ytId ? 'ytId' : 'externalUrl';
       item[locator] = s[locator];
       if (locator === 'infoHash') {

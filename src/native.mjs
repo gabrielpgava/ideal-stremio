@@ -14,15 +14,15 @@ export async function resolveTitle(request,type,id) {
   if (!/^tt[0-9]{5,12}$/.test(imdb)) return null;
   if (type==='series' && (!season || !episode)) return null;
   if (id===feature.id && type==='movie') return {name:feature.name,year:2010,imdb};
-  const [result,aliases]=await Promise.all([
+  const [result,{aliases,original}]=await Promise.all([
     get(request,'https://v3.sg.media-imdb.com/suggestion/t/'+imdb+'.json'),
-    localized(request,imdb).catch(()=>[])
+    localized(request,imdb).catch(()=>({aliases:[]}))
   ]);
   const entry=result.d?.find(x=>x.id===imdb);
   if (!entry?.l || !Number.isInteger(entry.y) || entry.l.length>185) return null;
   const translations={tt33043892:'Dexter: Ressurreição',tt0111161:'Um Sonho de Liberdade'};
   if(translations[imdb]) aliases.unshift(translations[imdb]);
-  const item={name:entry.l,year:entry.y,imdb,aliases};
+  const item={name:entry.l,year:entry.y,imdb,aliases,original};
   if(type==='series') Object.assign(item,{season:+season,number:+episode,
     episode:'S'+String(+season).padStart(2,'0')+'E'+String(+episode).padStart(2,'0')});
   return item;
@@ -74,7 +74,8 @@ export function nativeResolver(request=fetch,torbox,shelf) {
       const streams=shelf.streams(id);
       if(streams.length) fixed.push({label:'The Pirate Bay',streams});
     }
-    options={...options,episodes:type==='series'};
+    const [,season,number]=id.split(':');
+    options={...options,episodes:type==='series',episode:season&&number?'T'+Number(season)+' E'+Number(number):''};
     let dynamic;
     try { dynamic=await lookup(type,id); }
     catch(err) { if (!fixed.length) throw err; dynamic=[]; }

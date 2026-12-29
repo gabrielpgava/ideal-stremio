@@ -12,12 +12,12 @@
 <p id="detail" role="status"></p>
 <div id="manage" hidden>
 <label for="secret">Chave da API do TorBox</label>
-<input type="password" id="secret" placeholder="Cole a API key aqui" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">
+<input type="password" id="secret" placeholder="Cole a chave aqui" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">
 <div class="actions"><button type="button" id="save" class="primary">Salvar e testar</button>
 <button type="button" id="check">Verificar agora</button><button type="button" id="remove">Remover chave</button></div>
 <output id="notice" aria-live="polite"></output>
 <details id="audio-panel" hidden><summary>Verificar faixas de áudio</summary>
-<p>Use o ID IMDb do filme ou da série seguido da temporada e do episódio, por exemplo tt33043892:2:3. Serão consultadas até cinco versões em cache até 1080p. O TorBox pode registrá-las na sua conta. Cada leitura usa até 512 KiB.</p>
+<p>Use o ID IMDb do filme ou da série seguido da temporada e do episódio, por exemplo tt33043892:2:3. O Ideal verifica até cinco versões disponíveis no TorBox, com resolução de até 1080p. O TorBox pode registrá-las na sua conta. Cada leitura usa até 512 KiB.</p>
 <label for="media-id">ID do filme ou episódio</label>
 <input type="text" id="media-id" placeholder="tt33043892:2:3" autocomplete="off">
 <button type="button" id="scan">Analisar áudio</button>
@@ -38,7 +38,7 @@
 <label class="row">Resolução máxima
 <select name="max"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select></label>
 <label class="row"><input name="dual" type="checkbox" checked> Incluir versões com áudio duplo</label>
-<p>Em cada grupo, o que está em cache no TorBox aparece primeiro. Depois vêm a resolução e o número de seeds. O idioma é informado pela fonte. Se houver duas faixas, escolha a desejada no player.</p>
+<p>A sugestão aparece primeiro em cada grupo. “Provável” indica que o idioma ainda não foi confirmado. Se houver mais de um áudio, escolha ao assistir.</p>
 </form>
 <div class="actions"><a id="open" class="primary">Instalar no Stremio</a><button type="button" id="copy">Copiar link</button></div>
 <label class="url">Link privado do manifesto<input type="text" id="link" readonly spellcheck="false"></label>

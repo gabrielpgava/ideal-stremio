@@ -119,7 +119,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
           m.catalogs=catalogDefinitions(mode);
           delete m.idPrefixes;
           const language={todos:'Dublado e Legendado em grupos separados',dub:'Áudio em português do Brasil',leg:'Versões legendadas'}[mode];
-          m.description=language+'. Filmes e séries até '+(ceiling===2160?'4K':ceiling+'p')+'. TorBox em cache primeiro, depois resolução e seeds. Para testar, abra Sintel (2010).';
+          m.description=language+'. Filmes e séries até '+(ceiling===2160?'4K':ceiling+'p')+'. O idioma é provável quando a fonte ainda não foi verificada.';
         }
         return send(200,m);
       }

@@ -190,7 +190,8 @@ export function trackStore(directory) {
       if(!report) return s;
       const pt=report.audio.find(x=>x==='pt-BR')||report.audio.find(x=>x==='pt'||x==='pt-PT');
       const sub=report.subtitles.some(x=>x==='pt-BR'||x==='pt');
-      const kind=pt==='pt-BR'?'dub':sub?'leg':'unknown';
+      const foreign=report.audio.some(x=>x!=='und'&&!x.startsWith('pt')&&(!s._original||x.split('-')[0]===s._original));
+      const kind=pt==='pt-BR'?'dub':sub&&foreign?'leg':'unknown';
       return {...s,_audio:report,_verified:kind,_unverified:kind==='unknown'};
     })}));
   }

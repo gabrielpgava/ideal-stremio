@@ -21,4 +21,4 @@ for (const [name,url] of Object.entries(probes)) {
     } catch {console.log(name,r.status,'sem JSON');}
   } catch(e){ console.log(name,e.cause?.code??e.name); }
 }
-console.log('Wikidata BR',await localized(fetch,'tt0133093').then(x=>x.length).catch(()=>'indisponível'));
+console.log('Wikidata BR',await localized(fetch,'tt0133093').then(x=>x.aliases.length).catch(()=>'indisponível'));

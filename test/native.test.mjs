@@ -90,7 +90,7 @@ test('Título brasileiro, duplicatas, seeds e episódio de três índices direto
   });
   const result=await resolve('series','tt1000000:1:1',prefs);
   assert.deepEqual(result.map(x=>x.infoHash[0]),['1','b','a','d']);
-  assert.match(result[2].description,/80 seeds/);
+  assert.match(result[2].description,/80 fontes/);
   assert.match(result[3].name,/Legendado/);
 });
 

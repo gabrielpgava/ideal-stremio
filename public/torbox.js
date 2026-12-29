@@ -1,11 +1,13 @@
 (()=>{
   const el=id=>document.getElementById(id);
+  const names=new Intl.DisplayNames('pt-BR',{type:'language',fallback:'none'});
+  const languages=codes=>[...new Set(codes.map(c=>names.of(c)||'sem identificação'))].join(', ');
   const endpoint='/'+location.pathname.split('/')[1]+'/torbox';
   const owner=new URLSearchParams(location.hash.slice(1)).get('torbox');
   const states={
     pending:['Verificação pendente','A próxima busca verificará a conta antes de usar o TorBox.'],
     off:['Desligado','Com uma assinatura ativa, os itens do índice podem ser verificados antes da reprodução.'],
-    ready:['Ativo','Conta e acesso ao cache confirmados. Abra um título no Stremio e procure a marca TorBox.'],
+    ready:['Ativo','Abra um filme ou episódio e escolha uma opção com a marca TorBox.'],
     paused:['Pausado','As fontes sem validação de arquivo ficam ocultas.']
   };
   const reasons={key:'Chave recusada.',plan:'Confira se a assinatura paga está ativa.',
@@ -49,7 +51,7 @@
       el('report').textContent='Confira o identificador do filme ou episódio.';return;
     }
     el('scan').disabled=true;
-    el('report').textContent='Lendo metadados das faixas…';
+    el('report').textContent='Verificando os idiomas…';
     try {
       const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Ideal-Owner':owner},
         body:JSON.stringify({action:'scan',id}),cache:'no-store'});
@@ -57,7 +59,7 @@
       const data=await r.json();
       show(data.status);
       el('report').textContent=data.reports.map((f,i)=>
-        (i+1)+'. '+(f.audio?.length?'Áudio '+f.audio.join(' / ')+(f.subtitles?.length?' · Legendas '+f.subtitles.join(' / '):''):'Leitura indisponível')).join('\n')||'Nenhuma versão disponível em cache.';
+        (i+1)+'. '+(f.audio?.length?'Áudio '+languages(f.audio)+(f.subtitles?.length?' · Legendas '+languages(f.subtitles):''):'Leitura indisponível')).join('\n')||'Nenhuma versão disponível em cache.';
     } catch {el('report').textContent='Não foi possível concluir a análise.';}
     finally {el('scan').disabled=false;}
   });
