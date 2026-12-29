@@ -82,7 +82,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
       const ready=popular?.(key);
       if(ready){
         if(cache.size>=96)cache.delete(cache.keys().next().value);
-        cached={...ready,until:Math.min(ready.valid,Date.now()+600000),empty:new Set()};
+        cached={...ready,until:Math.min(ready.valid,ready.until??Date.now()+600000),empty:new Set()};
         cache.set(key,cached);
       }
     }

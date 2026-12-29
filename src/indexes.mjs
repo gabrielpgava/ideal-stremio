@@ -17,7 +17,7 @@ export async function body(response,limit=1600000) {
   const chunks=[];
   let length=0;
   for await (const chunk of response.body) {
-    if ((length+=chunk.byteLength)>limit) throw Error('Resposta excede o limite');
+    if ((length+=chunk.byteLength)>limit) throw new RangeError('Resposta excede o limite');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks).toString('utf8');
@@ -52,15 +52,35 @@ export async function get(request,base,params={},format='json',timeout=2800) {
 }
 
 // TVmaze (CC BY-SA) supplies the episode order only. Never follow a supplied URL.
-export async function airedEpisodes(request,imdb) {
+export async function airedEpisodes(request,imdb,task) {
   if(!/^tt\d{5,12}$/.test(imdb))return [];
   const base='https://api.tvmaze.com';
   const id=await get(request,base+'/lookup/shows',{imdb},'tvmaze-id');
   if(!/^[1-9]\d{0,8}$/.test(id))return [];
-  const show=await get(request,base+'/shows/'+id,{embed:'episodes'});
+  const url=base+'/shows/'+id;
+  let show;
+  try{show=await get(request,url,{embed:'episodes'});}
+  catch(err){
+    if(!task||!(err instanceof RangeError))throw err;
+    show=await get(request,url,{embed:'seasons'});
+    if(show.id!==Number(id)||show.externals?.imdb!==imdb)return [];
+    task.seasons=show._embedded.seasons.filter(s=>Number.isSafeInteger(s?.id)&&s.id>0&&
+      Number.isInteger(s.number)&&s.number>0&&s.number<=999).map(({id,number})=>({id,number})).reverse();
+    return [];
+  }
   if(show.id!==Number(id)||show.externals?.imdb!==imdb||!Array.isArray(show._embedded?.episodes))return [];
+  return released(imdb,show._embedded.episodes);
+}
+
+export async function seasonEpisodes(request,imdb,season){
+  if(!Number.isSafeInteger(season?.id)||season.id<=0)return [];
+  const rows=await get(request,'https://api.tvmaze.com/seasons/'+season.id+'/episodes');
+  return released(imdb,rows.filter(ep=>ep?.season===season.number));
+}
+
+function released(imdb,episodes){
   const ids=new Set();
-  for(const ep of show._embedded.episodes){
+  for(const ep of episodes){
     if(ep?.type!=='regular'||!Number.isInteger(ep.season)||ep.season<1||ep.season>999||
        !Number.isInteger(ep.number)||ep.number<1||ep.number>9999||
        typeof ep.airstamp!=='string'||!(Date.parse(ep.airstamp)<=Date.now()))continue;

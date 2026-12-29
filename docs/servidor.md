@@ -58,11 +58,13 @@ No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparec
 
 ### Populares em segundo plano
 
-O servidor nativo com systemd começa a preparar os populares cinco segundos após iniciar. A cada 20 minutos, consulta os catálogos públicos de [filmes](https://cinemeta-catalogs.strem.io/top/catalog/movie/top.json) e [séries](https://cinemeta-catalogs.strem.io/top/catalog/series/top.json) do Cinemeta para escolher até dez filmes e cinco séries pela ordem exibida. A seleção reflete a popularidade no catálogo, sem usar o histórico de ninguém.
+O servidor inicia a fila cinco segundos após ligar. Ele percorre as páginas públicas de [filmes](https://cinemeta-catalogs.strem.io/top/catalog/movie/top.json) e [séries](https://cinemeta-catalogs.strem.io/top/catalog/series/top.json) do Cinemeta. Os dez primeiros filmes e as cinco primeiras séries entram na fila rápida a cada 20 minutos. Ela prioriza o episódio mais recente e inclui a estreia.
 
-O Ideal busca as fontes nos próprios índices, alternando filmes e episódios recentes. Prepara também o primeiro episódio regular de cada série. Há uma espera de 20 segundos entre trabalhos. Se a fila de pesquisas estiver ocupada, o serviço deixa o título para outra oportunidade. Os resultados públicos ficam em memória por até 45 minutos. A tarefa recomeça automaticamente após reiniciar o servidor.
+Enquanto há populares na fila rápida, uma de cada três rodadas fica reservada para o restante do catálogo. Depois, todas as rodadas avançam pelo catálogo. A cada quatro rodadas dessa varredura, uma é para filmes e três para séries. O Ideal alterna as séries da página até visitar todos os episódios regulares já lançados que o TVmaze identifica. Calendários grandes são divididos por temporada. Após a última página, cada lista volta ao início depois de uma hora. A ordem dos títulos pode mudar entre consultas.
 
-Ao abrir a ficha, o Ideal ainda confere o cache, os arquivos e as faixas disponíveis na instalação. A tarefa de populares não acessa contas, consome vagas de análise ou cria links de reprodução. Para acompanhar os ciclos, execute `journalctl -u ideal-stremio -g 'Populares:' -n 10 --no-pager`.
+A VPS espera 20 segundos entre trabalhos. O diretório privado `catalog-v1` guarda o progresso e os candidatos públicos comprimidos por ficha. A fila pausa se restar até 1 GiB ou até 10% do espaço ou dos inodes. Ao reiniciar, o Ideal retoma o trabalho e pode servir candidatos antigos enquanto renova a busca. Uma ficha percorrida pode não ter nenhuma opção segura.
+
+Ao abrir a ficha, o Ideal continua conferindo o cache, os arquivos e as faixas disponíveis na instalação. A varredura não usa histórico, acessa contas, consome vagas de análise ou cria links de reprodução. Para acompanhar o progresso, execute `journalctl -u ideal-stremio -g 'Populares:|Catálogo:' -n 10 --no-pager`.
 
 ### Antecipação de episódios
 

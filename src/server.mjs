@@ -223,7 +223,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
     }
   });
   if(popular&&primary.box){
-    worker=popularService(request,primary.getStreams.preparePublic,segments);
+    worker=popularService(request,primary.getStreams.preparePublic,segments,console.log,directory);
     server.once('listening',worker.start);
     server.once('close',worker.stop);
   }
