@@ -103,3 +103,23 @@ test('YTS exige ID e idioma específico, com legenda do estúdio só para Sintel
   const result=await resolve('movie',feature.id,prefs);
   assert.ok(result.some(x=>x.infoHash && x.subtitles[0].lang==='por'&&x.description.includes('YTS')));
 });
+
+test('Os filtros nativos têm IDs, catálogos e fontes independentes na mesma instalação do servidor',async t=>{
+  const server=app({key,native:true},async()=>{throw Error('offline')});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  for(const [mode,language,catalog,other] of [['dub','Dublado','ideal-open','ideal-leg'],['leg','Legendado','ideal-leg','ideal-open']]){
+    const get=path=>fetch('http://127.0.0.1:'+server.address().port+'/'+key+'/'+mode+'/2160/dual/'+path+'.json');
+    const m=await (await get('manifest')).json();
+    assert.equal(m.id,'com.idealopposite.stremio.'+mode);
+    assert.equal(m.name,'Ideal • '+language);
+    assert.equal(m.version,'0.6.0');
+    assert.deepEqual(m.catalogs.map(x=>x.id),[catalog]);
+    assert.deepEqual(m.resources[1],{name:'stream',types:['movie','series'],idPrefixes:['tt']});
+    assert.equal((await get('catalog/movie/'+other)).status,404);
+    assert.equal((await (await get('catalog/movie/'+catalog)).json()).metas[0].id,feature.id);
+    const {streams}=await (await get('stream/movie/'+feature.id)).json();
+    assert.ok(streams.length>0&&streams.every(s=>s.name.includes(language)&&!s.title&&!s.infoHash&&!s.externalUrl));
+  }
+});

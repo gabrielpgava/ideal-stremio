@@ -46,7 +46,14 @@ curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:7000/h
   const base="http://127.0.0.1:7000/"+key;
   const get=async p=>(await fetch(base+p,{signal:AbortSignal.timeout(5000)})).json();
   const manifest=await get("/todos/1080/dual/manifest.json");
-  if(native && (manifest.version!=="0.5.1" || (await get("/torbox")).state==="disabled")) process.exit(1);
+  if(native) {
+    if(manifest.version!=="0.6.0" || (await get("/torbox")).state==="disabled") process.exit(1);
+    for(const [mode,id] of [["dub","ideal-open"],["leg","ideal-leg"]]) {
+      const m=await get("/"+mode+"/2160/dual/manifest.json");
+      if(m.id!=="com.idealopposite.stremio."+mode || m.version!==manifest.version ||
+        m.catalogs.length!==1 || m.catalogs[0].id!==id) process.exit(1);
+    }
+  }
   console.log(" OK",manifest.version);'
 systemctl is-active --quiet ideal-stremio
 trap - EXIT HUP INT TERM

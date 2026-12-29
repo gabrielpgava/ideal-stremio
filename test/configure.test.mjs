@@ -22,9 +22,11 @@ test('O configurador restaura o perfil e copia a nova seleção',async ()=>{
     navigator:{clipboard:{writeText:async value=>{copied=value}}}
   });
   assert.equal(fields['#link'].value,'https://example.org/some-key/leg/720/single/manifest.json');
+  assert.equal(fields['#open'].textContent,'Instalar Legendado');
   form.elements.mode.value='dub';form.elements.max.value='2160';form.elements.dual.checked=true;
   events.change();
   await events.click();
   assert.equal(copied,'https://example.org/some-key/dub/2160/dual/manifest.json');
   assert.equal(fields['#open'].href,copied.replace('https:','stremio:'));
+  assert.equal(fields['#open'].textContent,'Instalar Dublado');
 });

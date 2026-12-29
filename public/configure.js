@@ -11,7 +11,9 @@ function update() {
   const values = new FormData(form);
   const path = [key,values.get('mode'),values.get('max'),values.has('dual')?'dual':'single','manifest.json'].join('/');
   url.value = location.origin + '/' + path;
-  document.querySelector('#open').href = 'stremio://' + location.host + '/' + path;
+  const open = document.querySelector('#open');
+  open.href = 'stremio://' + location.host + '/' + path;
+  open.textContent = 'Instalar ' + {dub:'Dublado',leg:'Legendado',todos:'perfil combinado'}[values.get('mode')];
   statusLine.textContent = '';
 }
 form.addEventListener('change',update);

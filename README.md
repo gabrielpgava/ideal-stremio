@@ -2,19 +2,21 @@
 
 [Documentação local do SDK do Stremio](docs/README.md)
 
-Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Para ver os dois grupos na mesma conta, basta uma instalação do perfil combinado. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
+Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Os dois addons usam o mesmo repositório, servidor e conta TorBox. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
-## Servidor nativo • 0.5.1
+## Servidor nativo • 0.6.0
 
-Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Escolha o perfil, copie o link e instale-o no Stremio. Mantenha esse endereço privado.
+Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Instale o Dublado e volte ao configurador para instalar o Legendado com a mesma resolução e preferência de áudio duplo. Mantenha os dois endereços privados.
 
-O perfil combinado usa uma instalação e dois catálogos de filmes, dublados e legendados. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e áudio duplo valem também para as capas. Quem instalou uma versão com um catálogo só pode precisar reinstalar uma vez pelo mesmo endereço para atualizar o manifesto. A chave do TorBox é preservada.
+Cada addon fornece um catálogo de filmes. Depois de conferir os dois, remova apenas o antigo **Ideal • Dublados e legendados** para evitar resultados repetidos. A rota combinada continua disponível para quem preferir uma única instalação. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e áudio duplo valem também para as capas. A chave do TorBox é preservada.
 
 Cada catálogo inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
 
 ### Como escolher o vídeo
 
-O destaque **Sugestão** aparece no primeiro cartão do TorBox quando há várias opções no grupo ou a dublagem está confirmada. O Ideal prioriza faixas identificadas e depois considera a resolução e o número de fontes que compartilham o arquivo. Cada grupo tem até cinco opções do TorBox.
+Um vídeo com duas faixas e legenda em português pode aparecer nos dois addons. No player, selecione português do Brasil para assistir dublado ou escolha o outro áudio indicado e ative a legenda em português. O Stremio decide qual faixa toca primeiro.
+
+Cada grupo tem até cinco opções do TorBox. Quando há várias, a primeira recebe **Sugestão**. A quantidade de pessoas compartilhando o arquivo ajuda na ordenação e fica fora do cartão do TorBox.
 
 - **Inglês** indica que os dados da faixa de áudio informam esse idioma.
 - **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.

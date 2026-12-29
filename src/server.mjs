@@ -112,25 +112,25 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       if (action === 'manifest.json') {
         const m = manifest(mode,ceiling);
         if (native) {
-          m.version='0.5.1';
+          m.version='0.6.0';
           m.logo=origin+'/ideal.png';
           m.background=origin+'/cinema.jpg';
           m.resources=['catalog',{name:'stream',types:['movie','series'],idPrefixes:['tt']}];
           m.catalogs=catalogDefinitions(mode);
           delete m.idPrefixes;
-          const language={todos:'Dublado e Legendado em grupos separados',dub:'Áudio em português do Brasil',leg:'Versões legendadas'}[mode];
-          m.description=language+'. Filmes e séries até '+(ceiling===2160?'4K':ceiling+'p')+'. O idioma é provável quando a fonte ainda não foi verificada.';
+          const language={todos:'os dois idiomas',dub:'áudio em português do Brasil',leg:'legendas em português'}[mode];
+          m.description='Filmes e séries com '+language+' até '+(ceiling===2160?'4K':ceiling+'p')+'. Se houver mais de um áudio, escolha a faixa no Stremio.';
         }
         return send(200,m);
       }
       if (action.startsWith('catalog/')) {
         if(!shelf) return missing();
         const [, ,catalog,extra]=action.slice(0,-5).split('/');
-        if(!catalogDefinitions(mode).some(c=>c.id===catalog) && catalog!=='ideal-open') return missing();
+        if(!catalogDefinitions(mode).some(c=>c.id===catalog)) return missing();
         const params=new URLSearchParams(extra||'');
         const skip=Number(params.get('skip')||0);
         if(!Number.isInteger(skip)||skip<0) return missing();
-        const kind=catalog==='ideal-leg'||mode==='leg'?'leg':'dub';
+        const kind=catalog==='ideal-leg'?'leg':'dub';
         const metas=await shelf.list(kind,{origin,ceiling,allowDual:dual==='dual',search:params.get('search')||'',skip});
         return send(200,{metas,cacheMaxAge:metas.length>1?1800:60});
       }
