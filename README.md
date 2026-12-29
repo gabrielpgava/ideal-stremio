@@ -4,7 +4,7 @@
 
 Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Você pode instalar os perfis separados na mesma conta do Stremio. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
-## Servidor nativo • 0.4.0
+## Servidor nativo • 0.5.0
 
 Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Escolha o perfil, copie o link e instale-o no Stremio. Mantenha esse endereço privado.
 
@@ -20,13 +20,19 @@ Em cada grupo, os itens prontos no TorBox vêm primeiro. A ordenação considera
 
 O administrador usa o link privado de configuração acrescido de `#torbox=SEGREDO`, substituindo SEGREDO pelo conteúdo de `/etc/ideal-stremio/owner`. Guarde o endereço completo em local seguro. O fragmento é uma credencial administrativa e não faz parte do manifesto. Para revogá-lo, substitua o arquivo por outro segredo aleatório com 40 dígitos hexadecimais, mantenha a permissão 0600 e reinicie o serviço. Use HTTPS. O TorBox requer uma [API key](https://torbox.app/settings) e um plano pago ativo. O campo só grava a chave, sem exibi-la novamente. A chave vale para todos os dispositivos e fica no arquivo privado `/var/lib/ideal-stremio/torbox.local.json`, com permissão 0600. A instalação padrão sem systemd funciona com os índices e sem gestão do TorBox.
 
-A [API do TorBox](https://api-docs.torbox.app/docs/torrents) recebe os hashes elegíveis para verificar o cache. A reprodução usa um endereço temporário e só adiciona ao TorBox um item já em cache quando o player solicita o link. A seleção permanece disponível em P2P se houver seeds. Em caso de falha ao iniciar, volte ao título e selecione outra opção. Nunca há troca silenciosa de HTTPS para P2P.
+A [API do TorBox](https://api-docs.torbox.app/docs/torrents) recebe os hashes elegíveis para verificar o cache. A reprodução usa um endereço temporário e só adiciona ao TorBox um item já em cache quando o player solicita o link ou quando o administrador pede a análise de áudio. A seleção permanece disponível em P2P se houver seeds. Em caso de falha ao iniciar, volte ao título e selecione outra opção. Nunca há troca silenciosa de HTTPS para P2P.
 
 Se o plano expirar ou houver erro da API, suspendemos a integração. Nova verificação na primeira busca elegível após 30 minutos para plano ou chave, 10 para limites e 2 para erro temporário. O prazo do provedor prevalece se for maior. O botão **Verificar agora** permite antecipar o teste após a renovação, respeitando o prazo obrigatório do provedor. A retomada requer conta paga válida e resposta correta do cache. A falta de um arquivo isolado não suspende a conta.
 
 ### Atualização
 
 Na instalação por systemd, execute `sudo sh deploy/update.sh` a partir da nova revisão. O script valida o código, preserva as chaves e o proxy, guarda uma cópia em /opt e restaura a versão anterior se a verificação falhar. O servidor não faz pull automático do GitHub. O perfil já instalado continua consultando o mesmo endereço da VPS.
+
+### Faixas e player web
+
+Na administração, abra **Verificar faixas de áudio** e informe um ID como tt33043892:2:3. A análise é manual. Até cinco versões em cache podem ser registradas na conta TorBox. A inspeção pede intervalos HTTP de até 256 KiB no início e, para MP4 com metadados no fim, até 256 KiB adicionais. Não há fallback para baixar o arquivo inteiro. O resultado depende das tags MKV/MP4 e pode não identificar a região da faixa. Os dados persistidos em tracks.local.json incluem um identificador derivado do arquivo e episódio e as línguas encontradas. O administrador pode remover esse arquivo com o serviço parado. A consulta de metadados é independente da reprodução.
+
+Em episódios, IntroDB e SkipDB recebem apenas o ID IMDb, a temporada e o episódio. SkipDB também pode receber a duração em segundos no player web. Os horários são sugestões da comunidade, com atribuição a [IntroDB](https://api.introdb.app/open-data/) e [SkipDB](https://skipdb.tv/) sob ODbL 1.0. Não baixamos a base completa. O player nativo recebe os tempos na descrição. A opção **Ideal • Player web** abre a primeira versão em cache de cada grupo com botões de avanço nos intervalos disponíveis. A reprodução depende dos codecs do navegador. Não há transcodificação nem sincronização de progresso com o player nativo.
 
 Somente o player inicia a reprodução. Selecione apenas material que você tem autorização para acessar. Um resultado P2P exige um cliente compatível e pode expor o IP do dispositivo aos demais participantes. O servidor não entra na rede P2P nem registra histórico de reprodução. Os serviços de pesquisa recebem o ID ou os termos da busca.
 

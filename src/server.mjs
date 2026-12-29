@@ -1,3 +1,4 @@
+import {segmentService,withChapters} from './segments.mjs';
 import {shelves,catalogDefinitions} from './shelves.mjs';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -10,7 +11,8 @@ import { resolver, validateSettings } from './providers.mjs';
 const html = readFileSync(new URL('../public/configure.html',import.meta.url));
 const js = readFileSync(new URL('../public/configure.js',import.meta.url));
 const css = readFileSync(new URL('../public/style.css',import.meta.url));
-const assets=new Map(['cinema.jpg','ideal.png','torbox.js'].map(name=>['/'+name,
+const watch=readFileSync(new URL('../public/watch.html',import.meta.url));
+const assets=new Map(['watch.js','cinema.jpg','ideal.png','torbox.js'].map(name=>['/'+name,
   [readFileSync(new URL('../public/'+name,import.meta.url)),name.endsWith('.js')?'text/javascript':name.endsWith('.png')?'image/png':'image/jpeg']]));
 const idFormat = /^(?:tt[0-9]{5,12}|tmdb:[0-9]{1,12})(?::[0-9]{1,4}:[0-9]{1,6})?$/;
 const configRoute = /^\/(todos|dub|leg)\/(480|720|1080|2160)\/(dual|single)\/(manifest\.json|configure\/?|catalog\/movie\/ideal-(?:open|leg)(?:\/[^/]{1,500})?\.json|stream\/(movie|series)\/([^/]+)\.json)$/;
@@ -28,6 +30,8 @@ async function readJSON(req) {
 export function app(settings, request = fetch, {directory,owner}={}) {
   const {key,providers,native} = validateSettings(settings);
   const box=native && owner && directory ? torBox({request,directory}) : null;
+  const segments=segmentService(request);
+  let scanning=false;
   const shelf=native?shelves(request,feature):null;
   const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
   return createServer(async (req, res) => {
@@ -51,6 +55,21 @@ export function app(settings, request = fetch, {directory,owner}={}) {
           req.headers['content-type']!=='application/json') return missing();
         try {
           const input=JSON.parse(await readJSON(req));
+          if(input.action==='scan'){
+            if(scanning) return send(409,{error:'Análise em curso'});
+            if(typeof input.id!=='string'||!/^tt\d{5,12}(:\d{1,4}:\d{1,5})?$/.test(input.id))return missing();
+            scanning=true;
+            try {
+              const type=input.id.includes(':')?'series':'movie';
+              const list=await getStreams(type,input.id,{mode:'todos',ceiling:1080,allowDual:true,origin});
+              const reports=[];
+              for(const stream of list.filter(x=>x.url?.startsWith(origin+'/play/')).slice(0,5)){
+                reports.push(await box.scan(stream.url.split('/').pop()));
+                if(box.status().state==='paused') break;
+              }
+              return send(200,{reports,status:box.status()});
+            } finally {scanning=false;}
+          }
           return send(200,await box.configure(input.action,input.key));
         } catch {return send(400,{error:'Confira a chave e tente de novo.'});}
       }
@@ -60,6 +79,18 @@ export function app(settings, request = fetch, {directory,owner}={}) {
         const [data,type]=assets.get(path);
         res.writeHead(200,{'Content-Type':type});
         return res.end(data);
+      }
+      const viewer=/^\/(watch|segments)\/([a-f0-9]{48})$/.exec(path);
+      if(viewer&&box) {
+        const id=box.episode(viewer[2]);
+        if(!id||!id.includes(':')) return missing();
+        if(viewer[1]==='watch'){
+          res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' https://*.torbox.app https://*.torboxcdn.com https://*.torboxcdn.net; base-uri 'none'; frame-ancestors 'none'");
+          return send(200,watch,'text/html');
+        }
+        const value=Number(new URL(req.url,origin).searchParams.get('duration'));
+        const duration=Number.isInteger(value)&&value>60&&value<24000?value:undefined;
+        return send(200,{times:await segments(id,duration)});
       }
       const play=/^\/play\/([a-f0-9]{48})$/.exec(path);
       if(play && box) {
@@ -89,7 +120,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       if (action === 'manifest.json') {
         const m = manifest(mode,ceiling);
         if (native) {
-          m.version='0.4.0';
+          m.version='0.5.0';
           m.logo=origin+'/ideal.png';
           m.background=origin+'/cinema.jpg';
           m.resources=['catalog',{name:'stream',types:['movie','series'],idPrefixes:['tt']}];
@@ -114,7 +145,11 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       let id;
       try { id = decodeURIComponent(encoded); } catch { return missing(); }
       if (!idFormat.test(id) || (type === 'movie' && /:\d+:\d+$/.test(id))) return missing();
-      const streams = await getStreams(type,id,{origin,mode,ceiling,allowDual:dual==='dual'});
+      const [choices,times]=await Promise.all([
+        getStreams(type,id,{origin,mode,ceiling,allowDual:dual==='dual'}),
+        native&&type==='series'?segments(id):[]
+      ]);
+      const streams=withChapters(choices,times);
       send(200,{streams,cacheMaxAge:0,staleRevalidate:0,staleError:0});
     } catch {
       send(502,{streams:[],cacheMaxAge:0,error:'Fontes temporariamente indisponíveis'});

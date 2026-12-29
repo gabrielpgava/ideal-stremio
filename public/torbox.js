@@ -20,6 +20,7 @@
     el('detail').textContent=data.reason
       ?reasons[data.reason]+' '+states.paused[1]+' Nova verificação na primeira busca a partir de '+at+'.'
       :states[data.state][1];
+    el('audio-panel').hidden=data.state!=='ready'&&data.state!=='pending';
     el('check').hidden=el('remove').hidden=data.state==='off';
     el('save').textContent=data.state==='off'?'Salvar e testar':'Substituir chave';
   }
@@ -42,6 +43,24 @@
     } catch {el('notice').textContent='Não foi possível concluir. Confira o link administrativo, a chave e a conexão.';}
     finally {for(const b of buttons) b.disabled=false;}
   }
+  el('scan').addEventListener('click',async()=>{
+    const id=el('media-id').value.trim();
+    if(!/^tt\d{5,12}(:\d{1,4}:\d{1,5})?$/.test(id)){
+      el('report').textContent='Confira o identificador do filme ou episódio.';return;
+    }
+    el('scan').disabled=true;
+    el('report').textContent='Lendo metadados das faixas…';
+    try {
+      const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Ideal-Owner':owner},
+        body:JSON.stringify({action:'scan',id}),cache:'no-store'});
+      if(!r.ok) throw Error();
+      const data=await r.json();
+      show(data.status);
+      el('report').textContent=data.reports.map((f,i)=>
+        (i+1)+'. '+(f.audio?.length?'Áudio '+f.audio.join(' / ')+(f.subtitles?.length?' · Legendas '+f.subtitles.join(' / '):''):'Leitura indisponível')).join('\n')||'Nenhuma versão disponível em cache.';
+    } catch {el('report').textContent='Não foi possível concluir a análise.';}
+    finally {el('scan').disabled=false;}
+  });
   for(const action of ['save','check','remove']) el(action).addEventListener('click',()=>submit(action));
   fetch(endpoint,{cache:'no-store'}).then(r=>r.json()).then(show).catch(()=>{
     el('torbox').hidden=false;

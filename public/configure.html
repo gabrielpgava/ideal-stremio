@@ -16,6 +16,13 @@
 <div class="actions"><button type="button" id="save" class="primary">Salvar e testar</button>
 <button type="button" id="check">Verificar agora</button><button type="button" id="remove">Remover chave</button></div>
 <output id="notice" aria-live="polite"></output>
+<details id="audio-panel" hidden><summary>Verificar faixas de áudio</summary>
+<p>Use o ID IMDb do filme ou da série seguido da temporada e do episódio, por exemplo tt33043892:2:3. Serão consultadas até cinco versões em cache até 1080p. O TorBox pode registrá-las na sua conta. Cada leitura usa até 512 KiB.</p>
+<label for="media-id">ID do filme ou episódio</label>
+<input type="text" id="media-id" placeholder="tt33043892:2:3" autocomplete="off">
+<button type="button" id="scan">Analisar áudio</button>
+<output id="report" aria-live="polite"></output>
+</details>
 <p>A chave fica na VPS. Vale para todos os perfis instalados. Guarde este link de administração só para você.</p>
 </div>
 </section>
@@ -37,5 +44,5 @@
 <label class="url">Link privado do manifesto<input type="text" id="link" readonly spellcheck="false"></label>
 <output id="status" aria-live="polite"></output>
 </section>
-<footer>Ideal Stremio · 0.4.0</footer>
+<footer>Ideal Stremio · 0.5.0</footer>
 </main></body></html>

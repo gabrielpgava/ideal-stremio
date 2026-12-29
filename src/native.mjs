@@ -98,6 +98,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
         })}));
       }
     }
+    if(torbox.annotate) batches=torbox.annotate(batches,id);
     const possible=selectStreams(batches,{...options,includeZero:true,maxPerGroup:40});
     const hashes=possible.filter(s=>s.infoHash).map(s=>s.infoHash);
     const cached=await torbox.cached(hashes);

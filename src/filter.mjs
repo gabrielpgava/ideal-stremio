@@ -35,7 +35,11 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
       const key = identity(s);
       if (!key) continue;
       const info = classify(s);
-      if(info.kind==='unknown' && !(episodes && s._unverified)) continue;
+      if (s._audio && s._verified) {
+        info.kind=s._verified;
+        info.dual=new Set(s._audio.audio).size>1;
+      }
+      if(info.kind==='unknown' && !((episodes||s._audio) && s._unverified)) continue;
       const old = unique.get(key);
       // Contradictory labels for the exact same file are not a reliable choice.
       if (old && old.kind !== info.kind) { old.conflict = true; continue; }
@@ -51,7 +55,7 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
   }
   const results = [];
   for (const kind of ['dub','leg','unknown']) {
-    if(kind==='unknown'&&(!episodes||results.length)) continue;
+    if(kind==='unknown'&&results.length) continue;
     if (mode !== 'todos' && mode !== kind) continue;
     const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
       x.height <= ceiling && (allowDual || !x.dual))
@@ -61,11 +65,15 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     for (const { s,height,dual,label,seeds,accelerated } of [
       ...fast.map(x=>({...x,accelerated:true})),...direct
     ]) {
-      const language = kind === 'dub' ? 'Dublado' : kind==='leg'?'Legendado':'Idioma não confirmado';
+      const languages=s._audio?.audio??[];
+      const language=kind==='dub'?'Dublado':kind==='leg'?'Legendado':
+        languages.includes('pt')?'Português sem região':languages.includes('pt-PT')?'Português de Portugal':
+        languages.length&&!languages.includes('und')?'Áudio '+[...new Set(languages)].join('/').toUpperCase():'Idioma não confirmado';
       const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Resolução não informada';
       const bytes = s.behaviorHints?.videoSize ?? s._sizeBytes;
       const size = ['number','string'].includes(typeof bytes) ? Number(bytes) : 0;
-      const description = [kind==='unknown'?'Confira áudio e legendas no player':'',accelerated?'TorBox • Em cache':s.infoHash?'P2P':'',label, dual ? 'Dual • selecione a faixa de áudio' : '',
+      const description = [s._audio?'Faixas '+[...new Set(languages)].join(' / ').toUpperCase()+
+        (s._audio.subtitles.some(x=>x==='pt'||x==='pt-BR')?' • Legenda PT':''):kind==='unknown'?'Confira áudio e legendas no player':'',accelerated?'TorBox • Em cache':s.infoHash?'P2P':'',label, dual ? 'Dual • selecione a faixa de áudio' : '',
         size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
         seeds>=0 ? seeds+' seed'+(seeds===1?'':'s'):'', s.ytId ? 'YouTube' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
       const item = {name: 'Ideal • ' + language + '\n' + quality, description, title: description};

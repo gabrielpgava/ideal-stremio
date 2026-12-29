@@ -1,3 +1,4 @@
+import {probeTracks,trackStore} from './audio.mjs';
 import {randomBytes} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -20,6 +21,7 @@ function video(files,id,strict) {
 // An old request cannot reactivate a replaced or suspended account.
 export function torBox({request=fetch,directory,clock=Date.now}={}) {
   const path=directory&&join(directory,'torbox.local.json');
+  const tracks=trackStore(directory);
   const tickets=new Map(), pending=new Map();
   let state,probe,revision=0;
   if(path) {
@@ -163,7 +165,9 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const form=new FormData();
     for(const [k,v] of Object.entries({magnet:'magnet:?xt=urn:btih:'+hash,
       add_only_if_cached:'true',seed:'3',allow_zip:'false',details:'true'})) form.set(k,v);
+    entry.stage='cadastro';
     const add=await api(rev,'torrents/createtorrent',{},form);
+    entry.stage='arquivo';
     let torrent=add?.details;
     if(add?.duplicate) {
       const list=await api(rev,'torrents/mylist',{bypass_cache:true});
@@ -174,8 +178,10 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(!torrent?.files) torrent=await api(rev,'torrents/myitem',{id:tid,bypass_cache:true,files:true});
     if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false) throw miss;
     const file=video(torrent.files,id,entry.strict);
+    entry.stage='link';
     const target=await api(rev,'torrents/requestdl',{torrent_id:tid,file_id:file,redirect:false});
     guard(rev);
+    entry.stage='cdn';
     const cdn=new URL(target);
     if(cdn.protocol!=='https:'||cdn.username||cdn.password||cdn.port||
        !/(^|\.)(torbox\.app|torboxcdn\.com|torboxcdn\.net)$/i.test(cdn.hostname)||
@@ -191,5 +197,22 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     }).catch(()=>null).finally(()=>{delete entry.work;});
     return entry.work;
   }
-  return {configure,status,cached,inspect,ticket,play};
+  function episode(ref) {
+    const entry=tickets.get(ref);
+    return entry?.until>clock()?entry.id:null;
+  }
+  async function scan(ref) {
+    const entry=tickets.get(ref);
+    if(!entry||!episode(ref)) return {stage:'expirado'};
+    const existing=tracks.read(entry.hash,entry.id);
+    if(existing) return {...existing,saved:true};
+    const target=await play(ref);
+    if(!target) return {stage:entry.stage??'conta'};
+    try {
+      const report=await probeTracks(request,target);
+      tracks.store(entry.hash,entry.id,report);
+      return report;
+    } catch(e) {return {stage:e.message==='range'?'range':'leitura'};}
+  }
+  return {configure,status,cached,inspect,ticket,play,episode,scan,annotate:tracks.annotate};
 }
