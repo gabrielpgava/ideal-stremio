@@ -188,6 +188,25 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const ids=[...new Set(hashes)].filter(h=>/^[0-9a-f]{40}$/.test(h)&&h!==emptyHash);
     return inspectBatches(ids.slice(0,96),id,report);
   }
+  // Retain only identifiers from this account, never its titles or links.
+  let recentList;
+  async function registeredEpisodes(id) {
+    if(!tracks.hasReports()||!await verify())return [];
+    const rev=revision;
+    if(recentList?.rev!==rev||recentList.until<=clock()){
+      const work=api(rev,'torrents/mylist',{limit:100,files:false}).then(rows=>
+        rows.filter(x=>x?.download_finished===true&&/^[a-f0-9]{40}$/i.test(x.hash))
+          .map(x=>x.hash.toLowerCase())).catch(()=>[]);
+      recentList={rev,until:clock()+2*minute,work};
+    }
+    const hashes=await recentList.work;
+    if(rev!==revision||verifiedUntil<=clock())return [];
+    return [...new Set(hashes)].flatMap(infoHash=>{
+      const report=tracks.read(infoHash,id);
+      return report?.video&&Number.isSafeInteger(report.total)&&report.total>0
+        ?[{infoHash,_registeredSize:report.total}]:[];
+    });
+  }
   const catalogCache=new Map();
   async function catalogFiles(kind,hashes) {
     const ids=[...new Set(hashes)].slice(0,100);
@@ -200,16 +219,16 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     catalogCache.set(kind,{rev,signature,files,until:clock()+2*minute});
     return files;
   }
-  function ticket(hash,id,origin,strict=false,expected) {
+  function ticket(hash,id,origin,strict=false,expected,registeredOnly=false) {
     const ref=randomBytes(24).toString('hex');
     if(tickets.size>=1024) tickets.delete(tickets.keys().next().value);
-    tickets.set(ref,{hash,id,strict,expected,until:clock()+2*60*minute});
+    tickets.set(ref,{hash,id,strict,expected,registeredOnly,until:clock()+2*60*minute});
     return origin+'/play/'+ref;
   }
   async function resolve(entry,rev,registered) {
     const {hash,id}=entry;
     let add;
-    if(!registered){
+    if(!registered&&!entry.registeredOnly){
       const form=new FormData();
       for(const [k,v] of Object.entries({magnet:'magnet:?xt=urn:btih:'+hash,
         add_only_if_cached:'true',seed:'3',allow_zip:'false',details:'true'})) form.set(k,v);
@@ -218,9 +237,10 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     }
     entry.stage='arquivo';
     let torrent=registered??add?.details;
-    if(add?.duplicate) {
-      const list=await api(rev,'torrents/mylist',{bypass_cache:true});
+    if(add?.duplicate||entry.registeredOnly) {
+      const list=await api(rev,'torrents/mylist',{bypass_cache:true,limit:100});
       torrent=Array.isArray(list)&&list.find(x=>x.hash?.toLowerCase()===hash);
+      if(entry.registeredOnly&&!torrent?.download_finished)throw miss;
     }
     const tid=add?.torrent_id??torrent?.id;
     if(!idOK(tid)||!tid) throw miss;
@@ -375,5 +395,5 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     entry.served=true;
     return {status:range?206:200,headers,body,firstRequest};
   }
-  return {configure,status,cached,inspect,catalogFiles,ticket,play,episode,scan,media,automatic,annotate:tracks.annotate};
+  return {configure,status,cached,inspect,registeredEpisodes,catalogFiles,ticket,play,episode,scan,media,automatic,annotate:tracks.annotate};
 }

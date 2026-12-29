@@ -206,3 +206,34 @@ test('UUIDs isolam contas, pares de idiomas, administração, tickets e cotas pe
   assert.equal(await status(b),'pending');
   assert.equal(await status({uuid:secret}),'pending');
 });
+
+test('Episódio analisado volta sem índice, com cache atual e sem novo cadastro',async t=>{
+  const s=fake(t),ep=id+':2:3';
+  const video={...file,name:'Garden.S02E03.1080p.Dual.mkv'};
+  s.files=[video];
+  s.list=[{id:4,hash:hash(1),download_finished:true,files:s.files}];
+  const {trackStore}=await import('../src/audio.mjs');
+  const {nativeResolver}=await import('../src/native.mjs');
+  trackStore(s.directory).store(hash(1),ep,{video:true,total:video.size,audio:['pt-BR','en'],subtitles:['pt']});
+  await s.open();
+  const resolve=nativeResolver(s.request,s.box);
+  const get=(mode='dub',episode=ep)=>resolve('series',episode,{mode,ceiling:1080,origin:'https://example.test'});
+  const [dub,leg]=await Promise.all([get(),get('leg')]);
+  assert.equal(s.lookups,1);
+  assert.equal(dub.length,1);
+  assert.equal(leg.length,1);
+  assert.match(dub[0].name,/Dublado\n1080p/);
+  assert.match(leg[0].name,/Legendado\n1080p/);
+  assert.equal(s.ranges.length,0);
+  assert.deepEqual(await get('dub',id+':2:4'),[]);
+  assert.ok(await s.box.play(leg[0].url.split('/').pop()));
+  assert.deepEqual(s.adds,[]);
+  for(const files of [[],[video,{name:'atalho.url'}],[{...video,size:99}],
+    [{...video,name:'Outra.S02E03.1080p.mkv'}],[{...video,name:'Garden.S02E04.1080p.mkv'}]]){
+    s.files=files;
+    assert.deepEqual(await get(),[]);
+  }
+  s.files=[video];s.list=[];
+  await s.box.configure('save',key+'2');
+  assert.deepEqual(await get(),[]);
+});

@@ -157,20 +157,35 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     const [,season,number]=id.split(':');
     options={...options,episodes:type==='series',episode:season&&number?'T'+Number(season)+' E'+Number(number):''};
     const report=options.diagnose?{cached:new Set(),warm:cache.get(type+'/'+id)?.until>Date.now()}:null;
-    let dynamic;
+    const registered=type==='series'?torbox?.registeredEpisodes?.(id):null;
+    let dynamic,searchError;
     try { dynamic=await lookup(type,id,options.mode); }
-    catch(err) { if (!fixed.length) throw err; dynamic=[]; }
+    catch(err) { searchError=err; dynamic=[]; }
+    const recovered=new Set();
+    const saved=await registered;
+    if(saved?.length){
+      const media=await resolveTitle(request,type,id,shared(id.split(':')[0])).catch(()=>null);
+      if(media){
+        const indexed=new Set(dynamic.flatMap(b=>b.streams.map(s=>s.infoHash)));
+        const streams=saved.filter(s=>!indexed.has(s.infoHash)).map(s=>({
+          ...s,_checkTitle:media,_original:media.original
+        }));
+        for(const s of streams)recovered.add(s.infoHash);
+        if(streams.length)fixed.push({label:'TorBox',streams});
+      }
+    }
+    if(searchError&&!fixed.length)throw searchError;
     let batches=[...fixed,...dynamic];
     if (!torbox) return selectStreams(batches,options);
     const inspect=batches.flatMap(b=>b.streams.filter(x=>x.infoHash));
-    const hashes=inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
-      Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash);
+    const hashes=[...recovered,...inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
+      Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash)];
     const files=await torbox.inspect([...new Set(hashes)],id,report);
     if(options.analyze&&type==='series')void prepareSeries(id);
     batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
       if(!s.infoHash)return [s];
       const f=files.get(s.infoHash);
-      if(!f) return [];
+      if(!f||s._registeredSize!=null&&+f.size!==s._registeredSize) return [];
       if(s._checkTitle&&(type==='series'?episodeMatch(filename(f),s._checkTitle)!=='episode':
         !matches(filename(f),s._checkTitle)))return [];
       const name=f.short_name??f.name??f.filename;
@@ -191,7 +206,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
         dual:count(after.filter(s=>classify(s).dual)),analyzed:count(after.filter(s=>s._audio))
       });
       return {warm:report.warm,total:summary(inspect,batches.flatMap(b=>b.streams)),
-        sources:dynamic.map((b,i)=>({label:b.label,...summary(b.streams,batches[fixed.length+i].streams)}))
+        sources:[...fixed,...dynamic].map((b,i)=>({label:b.label,...summary(b.streams,batches[i].streams)}))
           .filter(b=>b.candidates)};
     }
     if(options.analyze&&id!==feature.id&&torbox.automatic){
@@ -210,7 +225,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
       void torbox.automatic(id,[...candidates.values()].sort((a,b)=>b.priority-a.priority||b.seeds-a.seeds));
     }
     const result=selectStreams(batches,{...options,cached:new Set(files.keys()),
-      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict,files.get(hash))})
+      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict,files.get(hash),recovered.has(hash))})
       .filter(s=>!s.infoHash&&!s.externalUrl);
     const entry=cache.get(type+'/'+id);
     if(!result.length&&entry?.batches===dynamic){

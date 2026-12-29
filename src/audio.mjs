@@ -235,5 +235,5 @@ export function trackStore(directory) {
       return {...s,_audio:report,_subtitleAudio:subtitleAudio,_verified:kind,_unverified:kind==='unknown'};
     })}));
   }
-  return {store,annotate,read:(h,id)=>map.get(key(h,id))};
+  return {store,annotate,hasReports:()=>map.size>0,read:(h,id)=>map.get(key(h,id))};
 }
