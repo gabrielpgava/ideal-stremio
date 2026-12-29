@@ -2,7 +2,9 @@ import {pipeline} from 'node:stream/promises';
 import {segmentService,withChapters} from './segments.mjs';
 import {shelves,catalogDefinitions} from './shelves.mjs';
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import {createHmac,randomUUID} from 'node:crypto';
+import {join} from 'node:path';
+import { readFileSync,existsSync,mkdirSync,writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { torBox } from './torbox.mjs';
 import {nativeResolver,feature} from './native.mjs';
@@ -14,6 +16,7 @@ const js = readFileSync(new URL('../public/configure.js',import.meta.url));
 const css = readFileSync(new URL('../public/style.css',import.meta.url));
 const assets=new Map(['cinema.jpg','ideal.png','torbox.js'].map(name=>['/'+name,
   [readFileSync(new URL('../public/'+name,import.meta.url)),name.endsWith('.js')?'text/javascript':name.endsWith('.png')?'image/png':'image/jpeg']]));
+const uuidFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const idFormat = /^(?:tt[0-9]{5,12}|tmdb:[0-9]{1,12})(?::[0-9]{1,4}:[0-9]{1,6})?$/;
 const configRoute = /^\/(todos|dub|leg)\/(480|720|1080|2160)\/(dual|single)\/(manifest\.json|configure\/?|catalog\/movie\/ideal-(?:open|leg)(?:\/[^/]{1,500})?\.json|stream\/(movie|series)\/([^/]+)\.json)$/;
 
@@ -29,25 +32,49 @@ async function readJSON(req) {
 
 export function app(settings, request = fetch, {directory,owner}={}) {
   const {key,providers,native} = validateSettings(settings);
-  const box=native && owner && directory ? torBox({request,directory}) : null;
   const segments=segmentService(request);
-  let scanning=false;
-  const shelf=native?shelves(request,feature,box):null;
-  const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
-  const requests=new Map();
-  // Only paired stream GETs from the split installation can start a background check.
-  function paired(req,type,id,mode,max,dual){
-    if(!box||mode==='todos'||req.method!=='GET'||req.headers.purpose||req.headers['sec-purpose']||
-       req.headers['x-purpose']||req.headers['x-moz'])return false;
-    const key=[type,id,max,dual].join('/');
-    const prev=requests.get(key);
-    if(prev&&prev.until>Date.now()&&prev.mode!==mode){
-      requests.delete(key);
-      return true;
+  function runtime(box) {
+    const shelf=native?shelves(request,feature,box):null;
+    const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
+    const requests=new Map();
+    // Only paired stream GETs from the split installation can start a background check.
+    function paired(req,type,id,mode,max,dual){
+      if(!box||mode==='todos'||req.method!=='GET'||req.headers.purpose||req.headers['sec-purpose']||
+         req.headers['x-purpose']||req.headers['x-moz'])return false;
+      const key=[type,id,max,dual].join('/');
+      const prev=requests.get(key);
+      if(prev&&prev.until>Date.now()&&prev.mode!==mode){
+        requests.delete(key);
+        return true;
+      }
+      if(requests.size>=64)requests.delete(requests.keys().next().value);
+      requests.set(key,{mode,until:Date.now()+15000});
+      return false;
     }
-    if(requests.size>=64)requests.delete(requests.keys().next().value);
-    requests.set(key,{mode,until:Date.now()+15000});
-    return false;
+    return {box,shelf,getStreams,paired,scanning:false};
+  }
+  const primary=runtime(native && owner && directory ? torBox({request,directory}) : null);
+  const guest=native ? runtime(null) : null;
+  const installations=new Map();
+  const admin=id=>createHmac('sha256',owner).update('ideal-install:'+id).digest('hex');
+  function installation(id,create=false) {
+    if(!primary.box)return guest;
+    const dir=join(directory,id);
+    const cached=installations.get(id);
+    if(cached){
+      cached.expiry.refresh();
+      return cached;
+    }
+    if(!existsSync(dir)){
+      if(!create)return guest;
+      mkdirSync(dir,{mode:0o700});
+      writeFileSync(join(dir,'audio-quota.local.json'),'[]',{mode:0o600,flag:'wx'});
+    }
+    // Keep active playback tickets for their two-hour lifetime.
+    const current=runtime(torBox({request,directory:dir}));
+    current.expiry=setTimeout(()=>installations.delete(id),2*60*60*1000).unref();
+    installations.set(id,current);
+    return current;
   }
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
@@ -65,25 +92,43 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       if(!/^[a-z0-9.-]+(:[0-9]{1,5})?$/i.test(host)) return missing();
       const local=/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
       const origin=(local?'http://':'https://')+host;
-      if(req.method==='POST'&&path==='/'+key+'/torbox'&&box) {
-        if(req.headers.origin!==origin || req.headers['x-ideal-owner']!==owner ||
+      if (native && ['/configure','/configure/'].includes(path) && ['GET','HEAD'].includes(req.method)) {
+        const id=randomUUID();
+        res.writeHead(302,{Location:'/'+id+'/configure'+(primary.box?'#torbox='+admin(id):'')});
+        return res.end();
+      }
+      const first=path.split('/')[1];
+      const uuid=native && first!==key && uuidFormat.test(first) ? first : null;
+      const prefix='/'+(uuid||key);
+      const mediaOrigin=uuid?origin+prefix:origin;
+      if(req.method==='POST'&&path===prefix+'/torbox'&&primary.box) {
+        if(req.headers.origin!==origin || req.headers['x-ideal-owner']!==(uuid?admin(uuid):owner) ||
           req.headers['content-type']!=='application/json') return missing();
         try {
           const input=JSON.parse(await readJSON(req));
+          let current=uuid?installation(uuid):primary;
+          if(uuid&&current===guest&&input.action==='save'){
+            // Don't allocate persistent storage for arbitrary public submissions.
+            const check=await torBox({request}).configure('save',input.key);
+            if(check.state!=='ready')return send(400,{error:'Não foi possível validar a conta TorBox.'});
+            current=installation(uuid,true);
+          }
+          const {box,getStreams}=current;
+          if(!box)return missing();
           if(input.action==='scan'){
-            if(scanning) return send(409,{error:'Análise em curso'});
+            if(current.scanning) return send(409,{error:'Análise em curso'});
             if(typeof input.id!=='string'||!/^tt\d{5,12}(:\d{1,4}:\d{1,5})?$/.test(input.id))return missing();
-            scanning=true;
+            current.scanning=true;
             try {
               const type=input.id.includes(':')?'series':'movie';
-              const list=await getStreams(type,input.id,{mode:'todos',ceiling:1080,allowDual:true,origin});
+              const list=await getStreams(type,input.id,{mode:'todos',ceiling:1080,allowDual:true,origin:mediaOrigin});
               const reports=[];
-              for(const stream of list.filter(x=>x.url?.startsWith(origin+'/play/')).slice(0,input.limit===4?4:5)){
+              for(const stream of list.filter(x=>x.url?.startsWith(mediaOrigin+'/play/')).slice(0,input.limit===4?4:5)){
                 reports.push(await box.scan(stream.url.split('/').pop()));
                 if(box.status().state==='paused') break;
               }
               return send(200,{reports,status:box.status()});
-            } finally {scanning=false;}
+            } finally {current.scanning=false;}
           }
           return send(200,await box.configure(input.action,input.key));
         } catch {return send(400,{error:'Confira a chave e tente de novo.'});}
@@ -95,7 +140,9 @@ export function app(settings, request = fetch, {directory,owner}={}) {
         res.writeHead(200,{'Content-Type':type});
         return res.end(data);
       }
-      const play=/^\/play\/([a-f0-9]{48})$/.exec(path);
+      const current=uuid?installation(uuid):primary;
+      const {box,getStreams,shelf,paired}=current;
+      const play=/^\/play\/([a-f0-9]{48})$/.exec(uuid?path.slice(prefix.length):path);
       if(play && box) {
         res.setHeader('Access-Control-Allow-Origin','*');
         if(req.method==='OPTIONS') {res.writeHead(204);return res.end();}
@@ -114,9 +161,9 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       if (path === '/style.css') return send(200,css,'text/css');
       if (path === '/configure.js') return send(200,js,'text/javascript');
       if (path === '/configure' || path === '/configure/') return send(200,html,'text/html');
-      if (!path.startsWith('/'+key+'/')) return missing();
-      const tail = path.slice(key.length+1);
-      if (tail==='/torbox') return send(200,box?box.status():{state:'disabled'});
+      if (!path.startsWith(prefix+'/')) return missing();
+      const tail = path.slice(prefix.length);
+      if (tail==='/torbox') return send(200,box?box.status():{state:uuid&&primary.box?'off':'disabled'});
       if (['/','/configure','/configure/'].includes(tail)) return send(200,html,'text/html');
       const match = configRoute.exec(tail);
       if (!match) return missing();
@@ -129,6 +176,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       const ceiling = Number(max);
       if (action === 'manifest.json') {
         const m = manifest(mode,ceiling);
+        if(uuid)m.id+='.'+uuid;
         if (native) {
           m.version='0.6.0';
           m.logo=origin+'/ideal.png';
@@ -158,7 +206,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       try { id = decodeURIComponent(encoded); } catch { return missing(); }
       if (!idFormat.test(id) || (type === 'movie' && /:\d+:\d+$/.test(id))) return missing();
       const [choices,times]=await Promise.all([
-        getStreams(type,id,{origin,mode,ceiling,allowDual:dual==='dual',analyze:paired(req,type,id,mode,max,dual)}),
+        getStreams(type,id,{origin:mediaOrigin,mode,ceiling,allowDual:dual==='dual',analyze:paired(req,type,id,mode,max,dual)}),
         native&&type==='series'?segments(id):[]
       ]);
       const streams=withChapters(native?choices.filter(x=>!x.externalUrl&&!x.infoHash):choices,times);

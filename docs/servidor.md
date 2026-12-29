@@ -2,9 +2,13 @@
 
 [Documentação local do SDK do Stremio](README.md)
 
-Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Os dois addons usam o mesmo repositório, servidor e conta TorBox. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
+Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Dentro de cada configuração, os dois addons usam a mesma conta TorBox opcional. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
 ## Servidor nativo • 0.6.0
+
+Abra `/configure` para gerar um UUID. Salve nos favoritos o endereço completo após o redirecionamento, incluindo o trecho após `#`. Ele permite administrar somente essa instalação. Os links de instalação dão acesso à reprodução e devem ficar privados. Pelo Stremio, a opção de configurar reabre o mesmo UUID sem dar acesso à edição da conta.
+
+Na VPS, cada UUID tem sua própria chave opcional e histórico de análises. O limite de novos registros para análise é de dois por ficha e cinco em 24 horas, somados entre os dois idiomas. A reprodução é independente desse contador. Se você cadastrar a mesma conta em várias configurações, os limites do plano TorBox continuam vinculados à conta. O acesso antigo pelo caminho privado continua funcionando separadamente.
 
 Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Instale o Dublado e volte ao configurador para instalar o Legendado com a mesma resolução e preferência de áudio duplo. Mantenha os dois endereços privados.
 

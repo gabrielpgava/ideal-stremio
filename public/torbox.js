@@ -7,7 +7,7 @@
   const owner=new URLSearchParams(location.hash.slice(1)).get('torbox');
   const states={
     pending:['Verificação pendente','A próxima busca verificará a conta antes de usar o TorBox.'],
-    off:['Desligado','Com uma assinatura ativa, os itens do índice podem ser verificados antes da reprodução.'],
+    off:['Desligado','Opcional. Use sua própria conta para acessar os vídeos do TorBox.'],
     ready:['Ativo','Abra um filme ou episódio e escolha uma opção com a marca TorBox.'],
     paused:['Pausado','As fontes sem validação de arquivo ficam ocultas.']
   };
@@ -16,7 +16,7 @@
   function show(data) {
     if(!states[data.state]) return;
     el('torbox').hidden=false;
-    el('manage').hidden=!/^[a-f0-9]{40}$/.test(owner);
+    el('manage').hidden=!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(owner);
     el('state').textContent=states[data.state][0];
     el('state').dataset.value=data.state;
     const at=data.retryAt>Date.now()?new Date(data.retryAt).toLocaleString('pt-BR'):'agora';
@@ -31,7 +31,7 @@
     const input=el('secret');
     const key=action==='save'?input.value.trim():undefined;
     if(action==='save'&&!key){input.focus();el('notice').textContent='Cole a chave antes de salvar.';return;}
-    if(action==='remove'&&!confirm('Desligar o TorBox e apagar a chave de todos os perfis?')) return;
+    if(action==='remove'&&!confirm('Desligar o TorBox e apagar a chave desta configuração?')) return;
     input.value='';
     const buttons=document.querySelectorAll('#manage button');
     for(const b of buttons) b.disabled=true;

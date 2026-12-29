@@ -144,3 +144,65 @@ test('Análise manual e automática usam a mesma cota e preservam o acesso a dad
   assert.equal(s.adds.length,2);
   assert.equal(s.ranges.length,2);
 });
+
+test('UUIDs isolam contas, pares de idiomas, administração, tickets e cotas persistentes',async t=>{
+  const s=fake(t);
+  await s.open();
+  const secret='a'.repeat(48),owner='b'.repeat(40);
+  const start=async()=>{
+    const server=app({key:secret,native:true},s.request,{directory:s.directory,owner});
+    server.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    t.after(()=>server.close());
+    return 'http://127.0.0.1:'+server.address().port;
+  };
+  let origin=await start();
+  async function create(){
+    const r=await fetch(origin+'/configure',{redirect:'manual'});
+    assert.equal(r.status,302);
+    assert.match(r.headers.get('cache-control'),/no-store/);
+    const u=new URL(r.headers.get('location'),origin);
+    const uuid=u.pathname.split('/')[1];
+    assert.match(uuid,/^[a-f0-9-]{36}$/);
+    const token=new URLSearchParams(u.hash.slice(1)).get('torbox');
+    assert.notEqual(token,owner);
+    assert.equal((await fetch(u)).status,200);
+    return {uuid,token};
+  }
+  const a=await create(),b=await create();
+  assert.notEqual(a.uuid,b.uuid);
+  const status=async p=>(await (await fetch(origin+'/'+p.uuid+'/torbox')).json()).state;
+  const post=(p,token,action='save')=>fetch(origin+'/'+p.uuid+'/torbox',{method:'POST',
+    headers:{origin,'x-ideal-owner':token,'content-type':'application/json'},
+    body:JSON.stringify({action,key:key+p.uuid})});
+  const get=async(p,mode,route='manifest.json')=>(await fetch(origin+'/'+p.uuid+'/'+mode+'/1080/dual/'+route)).json();
+  assert.equal(await status(a),'off');
+  assert.equal(await status(b),'off');
+  assert.notEqual((await get(a,'dub')).id,(await get(b,'dub')).id);
+  assert.equal((await post(a,b.token)).status,404);
+  assert.equal((await post({uuid:secret},a.token,'remove')).status,404);
+  assert.equal((await post(a,a.token)).status,200);
+  assert.equal(await status(b),'off');
+  assert.equal((await post(b,b.token)).status,200);
+  const stream='stream/movie/'+id+'.json';
+  await get(a,'dub',stream);
+  await get(b,'leg',stream);
+  assert.equal(s.lookups,0);
+  await get(a,'leg',stream);
+  await get(b,'dub',stream);
+  for(let n=0;n<60&&s.ranges.length<4;n++)await new Promise(r=>setTimeout(r,10));
+  const first=await get(a,'leg',stream);
+  assert.ok(first.streams.length>0&&first.streams.every(x=>x.url.startsWith(origin+'/'+a.uuid+'/play/')));
+  assert.equal((await fetch(first.streams[0].url.replace(a.uuid,b.uuid))).status,503);
+  for(const p of [a,b]){
+    const rows=JSON.parse(readFileSync(join(s.directory,p.uuid,'audio-quota.local.json')));
+    assert.equal(rows.length,2);
+  }
+  assert.deepEqual(JSON.parse(readFileSync(s.path)),[]);
+  origin=await start();
+  assert.equal(await status(a),'pending');
+  assert.equal((await post(a,a.token,'remove')).status,200);
+  assert.equal(await status(a),'off');
+  assert.equal(await status(b),'pending');
+  assert.equal(await status({uuid:secret}),'pending');
+});
