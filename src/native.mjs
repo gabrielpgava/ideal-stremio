@@ -1,6 +1,6 @@
 // Native provider: keep all discovery independent of other Stremio addons.
 import { classify,selectStreams } from './filter.mjs';
-import {get,localized,indexes,sintelPT} from './indexes.mjs';
+import {get,localized,indexes,sintelPT,matches} from './indexes.mjs';
 import {episodeMatch,filename} from './episodes.mjs';
 export {matches} from './indexes.mjs';
 
@@ -122,12 +122,13 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     const inspect=batches.flatMap(b=>b.streams.filter(x=>x.infoHash));
     const hashes=inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
       Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash);
-    const files=await torbox.inspect(hashes,id);
+    const files=await torbox.inspect([...new Set(hashes)],id);
     batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
       if(!s.infoHash)return [s];
       const f=files.get(s.infoHash);
       if(!f) return [];
-      if(s._checkTitle&&episodeMatch(filename(f),s._checkTitle)!=='episode')return [];
+      if(s._checkTitle&&(type==='series'?episodeMatch(filename(f),s._checkTitle)!=='episode':
+        !matches(filename(f),s._checkTitle)))return [];
       const name=f.short_name??f.name??f.filename;
       const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
       if(s._unverified&&classify(item).kind!=='unknown') {

@@ -1,6 +1,6 @@
 ## 1. Busca
 - [x] 1.1 Conferir até 96 arquivos em lotes com testes de duplicação, suspensão e falha de arquivo.
-- [ ] 1.2 Ampliar fontes e testar a identificação em português e no idioma original.
+- [x] 1.2 Ampliar fontes e testar a identificação em português e no idioma original.
 ## 2. Faixas
 - [ ] 2.1 Verificar automaticamente itens já registrados e limitar novos cadastros a dois por ficha e cinco a cada 24 horas com persistência privada.
 - [ ] 2.2 Testar isolamento entre fichas, segurança de arquivo, concorrência e falhas da conta.

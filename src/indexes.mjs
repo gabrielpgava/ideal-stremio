@@ -22,13 +22,25 @@ export async function body(response,limit=1600000) {
   }
   return Buffer.concat(chunks).toString('utf8');
 }
-export async function get(request,base,params={},format='json') {
+const cooldowns=new WeakMap();
+export async function get(request,base,params={},format='json',timeout=2800) {
   const url=new URL(base);
+  if(cooldowns.get(request)?.get(url.origin)>Date.now())throw Error('Fonte em pausa');
   url.search=new URLSearchParams(params).toString();
-  const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(2800),
+  const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(timeout),
     headers:{accept:format==='rss'?'application/rss+xml, application/xml':format==='html'?'text/html':'application/json',
       'user-agent':'IdealStremio/0.4 (https://github.com/gabrielpgava/ideal-stremio)'}});
-  if (!r.ok) throw Error('Fonte indisponível');
+  if (!r.ok) {
+    if(r.status===429){
+      const value=r.headers.get('retry-after');
+      const until=/^\d+$/.test(value)?Date.now()+Number(value)*1000:Date.parse(value);
+      if(!cooldowns.has(request))cooldowns.set(request,new Map());
+      const hosts=cooldowns.get(request);
+      hosts.set(url.origin,Math.max(hosts.get(url.origin)??0,Date.now()+60000,Number.isFinite(until)?until:0));
+    }
+    await r.body?.cancel();
+    throw Error('Fonte indisponível');
+  }
   const raw=await body(r);
   return format==='json'?JSON.parse(raw):raw;
 }
@@ -78,9 +90,12 @@ function candidate(row,media) {
   item._original=media.original;
   const info=classify(item);
   if (match==='pack') item._pack=true;
-  if(row.checkAudio) {
-    if(match!=='episode'||!info.dual||info.kind!=='unknown')return [];
+  if(row.verifyName) {
+    if(match==='pack')return [];
     item._checkTitle=media;
+  }
+  if(row.checkAudio&&info.kind==='unknown') {
+    if(!info.dual||/\b(?:hindi|tamil|telugu|ita|latino|rus|german|french|pt[. -]?pt)\b/i.test(row.title))return [];
     item._unverified=true;
   } else if (info.kind==='unknown') {
     if(!media.episode||match==='pack'||!row.neutral||info.dual||
@@ -128,19 +143,27 @@ const nyaa=async(request,m)=>{
   }));
 };
 const releaseTitle=title=>title.replace(/^www\.UIndex\.org\s+-\s+/i,'');
-async function dualEpisodes(request,m) {
-  const q=m.name.replace(/[:!?]/g,'')+' '+m.episode;
+async function bitSearch(request,m,name) {
+  const q=name.replace(/[:!?]/g,'')+' '+(m.episode??m.year);
   const html=await get(request,'https://bitsearch.eu/search',{q},'html');
   return html.split('<div class="torrent-result-card ').slice(1,51).flatMap(card=>{
     const title=card.match(/data-listed-torrent="[^"]+"[^>]*>([^<]{1,500})<\/a>/)?.[1]?.trim();
     const hash=card.match(/href="magnet:\?xt(?:=|&#x3D;)urn:btih:([a-f0-9]{40})(?:&|")/i)?.[1];
     const seeds=card.match(/data-swarm-field="seeders">(\d+)</)?.[1];
     if(!title||suspicious(title)||!hash||!seeds)return [];
-    return [{title:releaseTitle(title),hash,seeds,checkAudio:true}];
+    return [{title:releaseTitle(title),hash,seeds,checkAudio:true,verifyName:true}];
   });
 }
-async function brazilian(request,m) {
-  const data=await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100});
+async function csvSearch(request,m,name) {
+  const q=name.replace(/[:!?]/g,'')+' '+(m.episode??m.year);
+  const data=await get(request,'https://torrents-csv.com/service/search',{q,type:'torrent',size:50});
+  return data.torrents.slice(0,50).map(x=>({title:x.name,hash:x.infohash,seeds:x.seeders,
+    size:x.size_bytes,checkAudio:true,verifyName:true}));
+}
+async function brazilian(request,m,name) {
+  const data=name?await get(request,'https://torrent-indexer.darklyn.org/indexers/torrent-dos-filmes',
+    {q:name,imdb:m.imdb,limit:50},'json',1500):
+    await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100});
   const id=m.episode?[m.imdb,m.season,m.number].join(':'):m.imdb;
   return data.results.slice(0,100).flatMap(x=>{
     const imdb=typeof x?.imdb==='string'&&x.imdb.match(/^(?:https:\/\/www\.imdb\.com\/(?:pt\/)?title\/)?(tt\d{5,12})\/?$/)?.[1];
@@ -153,7 +176,7 @@ async function brazilian(request,m) {
     // O índice acrescenta os idiomas ao título. Só as faixas podem confirmar a dublagem.
     if(/\bdual\b/i.test(title)&&/\bbrazilian\b/i.test(title)&&
        !/\b(?:subs?|subtitles?|legendas?|legendad[oa]s?|pt[. _-]?pt)\b/i.test(title)) title+=' Áudio PT-BR';
-    return [{title,hash:x.info_hash,seeds:x.seed_count}];
+    return [{title,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name}];
   });
 }
 export async function indexes(request,m,withTorBox=false) {
@@ -161,11 +184,20 @@ export async function indexes(request,m,withTorBox=false) {
     m.episode?['EZTV',()=>eztv(request,m)]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
   const br=m.aliases?.find(name=>words(name)!==words(m.name));
   if(m.imdb!=='tt1727587') {
-    if(withTorBox) providers.push(['Índice brasileiro',()=>brazilian(request,m)]);
     const pt=(br??m.name).replace(/[:!?]/g,'').trim();
+    if(withTorBox) providers.push(['Índice brasileiro',async()=>{
+      const rows=await brazilian(request,m);
+      if(m.episode||rows.some(row=>candidate(row,m).length))return rows;
+      return brazilian(request,m,pt);
+    }]);
     providers.push(['The Pirate Bay BR',()=>pirate(request,m,pt+' Dublado')]);
     if(m.episode||withTorBox) {
-      if(withTorBox&&m.episode) providers.push(['BitSearch',()=>dualEpisodes(request,m)]);
+      if(withTorBox) {
+        providers.push(['Torrents-CSV',()=>csvSearch(request,m,m.name)],
+          ['BitSearch',()=>bitSearch(request,m,m.name)]);
+        if(br) providers.push(['Torrents-CSV BR',()=>csvSearch(request,m,br)],
+          ['BitSearch BR',()=>bitSearch(request,m,br)]);
+      }
       providers.push(['The Pirate Bay PT',()=>pirate(request,m,pt+' Legendado')]);
       if(br) providers.push(['The Pirate Bay BR',()=>pirate(request,m,m.name.replace(/:/g,'')+' Dublado')]);
     }

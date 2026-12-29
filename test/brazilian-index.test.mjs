@@ -138,3 +138,55 @@ test('O mesmo episódio oferece as duas escolhas sem duplicar o arquivo em cada 
   s.files=[file,{name:'aviso.url'}];
   for(const mode of ['dub','leg'])assert.deepEqual(await get(mode),[]);
 });
+
+test('Busca por nome brasileiro e original verifica o título do arquivo e não repassa links do índice',async()=>{
+  const calls=[],tickets=[],store=trackStore(),alt='5'.repeat(40),foreign='6'.repeat(40);
+  const file={name:'Jardim.Azul.2025.1080p.Dual.mkv'};
+  const req=async(u,opts)=>{
+    assert.equal(opts.redirect,'error');
+    assert.equal(opts.headers.authorization,undefined);
+    if(u.hostname==='v3.sg.media-imdb.com')return Response.json({d:[{id:imdb,l:'Blue Garden',y:2025}]});
+    if(u.hostname==='query.wikidata.org')return Response.json({results:{bindings:[{name:{value:'Jardim Azul'},lang:{value:'en'}}]}});
+    if(u.hostname==='torrent-indexer.darklyn.org'){
+      if(u.pathname==='/search')return Response.json({results:[]});
+      calls.push(u.pathname,u.searchParams.get('imdb'),u.searchParams.get('q'));
+      return Response.json({results:[{...row,imdb,year:'2025',title:'Jardim Azul 2025 Dublado'}]});
+    }
+    if(u.hostname!=='torrents-csv.com')throw Error('sem conexão');
+    const q=u.searchParams.get('q');
+    calls.push(q);
+    const entry={infohash:q.startsWith('Blue')?foreign:alt,name:q+' Dual 1080p',seeders:7,url:'https://invalid.test'};
+    return Response.json({torrents:[entry,entry,
+      {...entry,name:'Jardim Azul 2 2025 Dublado',infohash:'7'.repeat(40)},
+      {...entry,name:'Jardim Azul 2008 Dual',infohash:'8'.repeat(40)},
+      {...entry,name:q+' Dual.exe',infohash:'9'.repeat(40)}]});
+  };
+  const box={inspect:async ids=>{assert.deepEqual(new Set(ids),new Set([hash,alt,foreign]));
+    return new Map([[hash,file],[alt,file],[foreign,{name:'Jardim Azul 2 2025 1080p.mkv'}]])},
+    annotate:store.annotate,ticket:h=>{tickets.push(h);return 'https://example.test/play/opaque'}};
+  const resolve=nativeResolver(req,box);
+  const list=()=>resolve('movie',imdb,{...prefs,mode:'dub'});
+  assert.equal((await list()).length,1);
+  assert.deepEqual(tickets,[hash]);
+  assert.deepEqual(calls.sort(),['/indexers/torrent-dos-filmes',imdb,'Jardim Azul','Blue Garden 2025','Jardim Azul 2025'].sort());
+  store.store(alt,imdb,{audio:['en','pt-BR'],subtitles:['pt-BR']});
+  const choices=await list();
+  assert.equal(choices.length,2);
+  assert.doesNotMatch(JSON.stringify(choices),/invalid|infoHash|magnet/);
+  assert.deepEqual(tickets,[hash,alt,hash]);
+});
+
+test('Um limite de índice pausa apenas a origem atingida e respeita Retry-After',async t=>{
+  const {get}=await import('../src/indexes.mjs');
+  let now=100000,n=0;
+  t.mock.method(Date,'now',()=>now);
+  const req=async()=>++n===1?new Response('',{status:429,headers:{'retry-after':'120'}}):Response.json([]);
+  await assert.rejects(get(req,'https://a.test/search'));
+  await get(req,'https://b.test/search');
+  now+=61000;
+  await assert.rejects(get(req,'https://a.test/other'));
+  assert.equal(n,2);
+  now+=60000;
+  await get(req,'https://a.test/search');
+  assert.equal(n,3);
+});
