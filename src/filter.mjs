@@ -76,7 +76,7 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
         (s._audio.subtitles.some(x=>x==='pt'||x==='pt-BR')?' • Legenda PT':''):kind==='unknown'?'Confira áudio e legendas no player':'',accelerated?'TorBox • Em cache':s.infoHash?'P2P':'',label, dual ? 'Dual • selecione a faixa de áudio' : '',
         size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
         seeds>=0 ? seeds+' seed'+(seeds===1?'':'s'):'', s.ytId ? 'YouTube' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
-      const item = {name: 'Ideal • ' + language + '\n' + quality, description, title: description};
+      const item = {name: 'Ideal • ' + language + '\n' + quality, description};
       const locator = s.url ? 'url' : s.infoHash ? 'infoHash' : s.ytId ? 'ytId' : 'externalUrl';
       item[locator] = s[locator];
       if (locator === 'infoHash') {

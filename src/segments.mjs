@@ -54,6 +54,6 @@ export function withChapters(streams,times) {
   const source=[...new Set(times.map(x=>x.source))].join('/');
   return streams.map(s=>{
     const text=s.description+'\n'+line+' · '+source;
-    return {...s,title:text,description:text};
+    return {...s,description:text};
   });
 }

@@ -32,7 +32,8 @@ test('Escolhe intervalos seguros e ignora tempos incompatíveis',()=>{
   assert.deepEqual(result.map(x=>x.end),[85000,192000]);
   assert.equal(markers({SkipDB:{segments:{intro:seg(0,32000,'exact')}}},15).length,0);
   const options=withChapters([{name:'Ideal • Legendado\n1080p • TorBox',description:'X',url:'https://example.test/play/123'}],result);
-  assert.match(options[0].title,/03:12/);
+  assert.ok(!("title" in options[0]));
+  assert.match(options[0].description,/03:12/);
   assert.equal(options.length,1);
   assert.equal(options[0].externalUrl,undefined);
 });

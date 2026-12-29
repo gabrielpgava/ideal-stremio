@@ -24,6 +24,7 @@ test('A fonte nativa funciona sem manifestos de terceiros',async t=>{
   const list=await (await fetch(base+'catalog/movie/'+m.catalogs[0].id+'.json')).json();
   assert.equal(list.metas[0].id,feature.id);
   const {streams}=await (await fetch(base+'stream/movie/'+feature.id+'.json')).json();
+  assert.ok(streams.every(s=>s.description && !('title' in s)));
   assert.ok(streams.some(s=>s.name.includes('Dublado')));
   assert.ok(streams.some(s=>s.name.includes('Legendado') && s.subtitles?.[0].lang==='por'));
   assert.deepEqual(visited,['apibay.org','api.knaben.org','apibay.org','yts.pw','nyaa.si']);
@@ -100,5 +101,5 @@ test('YTS exige ID e idioma específico, com legenda do estúdio só para Sintel
       torrents:[{hash:'4'.repeat(40),seeds:9,quality:'1080p'}]}]}});
   });
   const result=await resolve('movie',feature.id,prefs);
-  assert.ok(result.some(x=>x.infoHash && x.subtitles[0].lang==='por'&&x.title.includes('YTS')));
+  assert.ok(result.some(x=>x.infoHash && x.subtitles[0].lang==='por'&&x.description.includes('YTS')));
 });
