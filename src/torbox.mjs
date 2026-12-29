@@ -1,4 +1,5 @@
 import {probeTracks,trackStore,validResponse} from './audio.mjs';
+import {audioQuota} from './audio-quota.mjs';
 import {randomBytes} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -24,12 +25,18 @@ function video(files,id,strict) {
   if(!file||!idOK(file.id)) throw miss;
   return file;
 }
+function sameFile(file,expected) {
+  return filename(file)===filename(expected)&&
+    (expected.size==null||+expected.size===+file.size)&&
+    (expected.id==null||expected.id===file.id);
+}
 
 // The only state shared across requests is private to this installation.
 // An old request cannot reactivate a replaced or suspended account.
 export function torBox({request=fetch,directory,clock=Date.now}={}) {
   const path=directory&&join(directory,'torbox.local.json');
   const tracks=trackStore(directory);
+  const quota=audioQuota(directory,clock);
   const tickets=new Map(), pending=new Map(),blocked=new Set();
   let state,probe,revision=0;
   if(path) {
@@ -196,15 +203,18 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     tickets.set(ref,{hash,id,strict,expected,until:clock()+2*60*minute});
     return origin+'/play/'+ref;
   }
-  async function resolve(entry,rev) {
+  async function resolve(entry,rev,registered) {
     const {hash,id}=entry;
-    const form=new FormData();
-    for(const [k,v] of Object.entries({magnet:'magnet:?xt=urn:btih:'+hash,
-      add_only_if_cached:'true',seed:'3',allow_zip:'false',details:'true'})) form.set(k,v);
-    entry.stage='cadastro';
-    const add=await api(rev,'torrents/createtorrent',{},form);
+    let add;
+    if(!registered){
+      const form=new FormData();
+      for(const [k,v] of Object.entries({magnet:'magnet:?xt=urn:btih:'+hash,
+        add_only_if_cached:'true',seed:'3',allow_zip:'false',details:'true'})) form.set(k,v);
+      entry.stage='cadastro';
+      add=await api(rev,'torrents/createtorrent',{},form);
+    }
     entry.stage='arquivo';
-    let torrent=add?.details;
+    let torrent=registered??add?.details;
     if(add?.duplicate) {
       const list=await api(rev,'torrents/mylist',{bypass_cache:true});
       torrent=Array.isArray(list)&&list.find(x=>x.hash?.toLowerCase()===hash);
@@ -212,12 +222,11 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const tid=add?.torrent_id??torrent?.id;
     if(!idOK(tid)||!tid) throw miss;
     if(!torrent?.files) torrent=await api(rev,'torrents/myitem',{id:tid,bypass_cache:true,files:true});
-    if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false) throw miss;
+    if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false||
+       (torrent.id!=null&&torrent.id!==tid)) throw miss;
     const file=video(torrent.files,id,entry.strict);
     const expected=entry.expected;
-    if(expected&&(filename(file)!==filename(expected)||
-      (expected.size!=null&&+expected.size!==+file.size)||
-      (expected.id!=null&&expected.id!==file.id)))throw miss;
+    if(expected&&!sameFile(file,expected))throw miss;
     entry.expected=file;
     entry.ext=filename(file).split('.').pop().toLowerCase();
     entry.stage='link';
@@ -235,6 +244,64 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     tracks.store(hash,id,report);
     return cdn.href;
   }
+  function blockInvalid(entry,error){
+    if(error?.message==='invalid video'||entry.stage==='arquivo') {
+      if(blocked.size>=1024) blocked.delete(blocked.values().next().value);
+      blocked.add(entry.hash);
+      catalogCache.clear();
+    }
+  }
+  async function analyze(entry,rev,registered) {
+    const {id,hash,expected}=entry;
+    if(registered&&(!registered.download_finished||!idOK(registered.id)))return {stage:'arquivo'};
+    // A queued lookup may have outlived its initial cache response.
+    const file=(await inspect([hash],id)).get(hash);
+    guard(rev);
+    if(!file||!expected||!sameFile(file,expected)||verifiedUntil<=clock())return {stage:'arquivo'};
+    if(!quota.enabled()||(!registered&&!quota.reserve(id,hash)))return {stage:'limite'};
+    entry.expected=file;
+    try{
+      await resolve(entry,rev,registered);
+      return entry.report;
+    }catch(e){
+      if(rev===revision)blockInvalid(entry,e);
+      return {stage:entry.stage??'conta'};
+    }
+  }
+  const checking=new Map(),recent=new Map();
+  let tail=Promise.resolve();
+  function automatic(id,candidates){
+    if(checking.has(id))return checking.get(id);
+    if(!candidates.length||checking.size>=3||status().state!=='ready'||!quota.enabled()||
+       recent.get(id)>clock()||!/^tt\d{5,12}(?::(?:0|[1-9]\d{0,3}):[1-9]\d{0,4})?$/.test(id))return;
+    const rev=revision;
+    const work=tail.then(async()=>{
+      guard(rev);
+      if(!quota.enabled()||!await verify())return;
+      guard(rev);
+      const wanted=candidates.filter(x=>!tracks.read(x.hash,id)&&!blocked.has(x.hash));
+      if(!wanted.length)return;
+      if(recent.size>=96)recent.delete(recent.keys().next().value);
+      recent.set(id,clock()+2*minute);
+      const list=await api(rev,'torrents/mylist',{limit:100,files:false});
+      if(!Array.isArray(list))return;
+      const byHash=new Map(list.map(x=>[x.hash?.toLowerCase(),x]));
+      wanted.sort((a,b)=>Number(byHash.has(b.hash))-Number(byHash.has(a.hash)));
+      let count=0;
+      for(const {hash,expected,allowNew} of wanted){
+        guard(rev);
+        if(count>=4||verifiedUntil<=clock()||!quota.enabled())break;
+        if(tracks.read(hash,id)||blocked.has(hash))continue;
+        const registered=byHash.get(hash);
+        if(!registered&&(!allowNew||!quota.reserve(id,hash,false)))continue;
+        count++;
+        await analyze({hash,id,expected},rev,registered);
+      }
+    }).catch(()=>{}).finally(()=>checking.delete(id));
+    checking.set(id,work);
+    tail=work;
+    return work;
+  }
   async function play(ref) {
     const entry=tickets.get(ref);
     if(!entry||entry.until<=clock()||!await verify()||tickets.get(ref)!==entry) return null;
@@ -242,11 +309,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(!entry.work) entry.work=resolve(entry,revision).then(url=>{
       entry.fresh=clock()+5*minute; entry.url=url; return url;
     }).catch(e=>{
-      if(e?.message==='invalid video'||entry.stage==='arquivo') {
-        if(blocked.size>=1024) blocked.delete(blocked.values().next().value);
-        blocked.add(entry.hash);
-        catalogCache.clear();
-      }
+      blockInvalid(entry,e);
       return null;
     }).finally(()=>{delete entry.work;});
     return entry.work;
@@ -260,6 +323,15 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(!entry||!episode(ref)) return {stage:'expirado'};
     const existing=tracks.read(entry.hash,entry.id);
     if(existing?.video) return {...existing,saved:true};
+    if(quota.configured()){
+      if(!quota.enabled()||!await verify())return {stage:'conta'};
+      const rev=revision;
+      try{
+        const list=await api(rev,'torrents/mylist',{limit:100,files:false});
+        const registered=list.find(x=>x.hash?.toLowerCase()===entry.hash);
+        return await analyze(entry,rev,registered);
+      }catch{return {stage:'conta'};}
+    }
     const target=await play(ref);
     if(!target) return {stage:entry.stage??'conta'};
     return entry.report;
@@ -300,5 +372,5 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     entry.served=true;
     return {status:range?206:200,headers,body,firstRequest};
   }
-  return {configure,status,cached,inspect,catalogFiles,ticket,play,episode,scan,media,annotate:tracks.annotate};
+  return {configure,status,cached,inspect,catalogFiles,ticket,play,episode,scan,media,automatic,annotate:tracks.annotate};
 }

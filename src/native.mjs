@@ -138,6 +138,21 @@ export function nativeResolver(request=fetch,torbox,shelf) {
       return [item];
     })}));
     if(torbox.annotate) batches=torbox.annotate(batches,id);
+    if(options.analyze&&id!==feature.id&&torbox.automatic){
+      const candidates=new Map();
+      for(const {streams} of batches)for(const s of streams){
+        const hash=s.infoHash,file=files.get(hash);
+        if(!file||!s._media||s._audio)continue;
+        const name=filename(file);
+        if(type==='series'?episodeMatch(name,s._media)!=='episode':!matches(name,s._media))continue;
+        const {height,dual,kind}=classify(s);
+        if(height>options.ceiling||(!options.allowDual&&dual))continue;
+        const priority=dual&&s._checkTitle?3:kind!=='unknown'?2:dual?1:0;
+        if((candidates.get(hash)?.priority??-1)>=priority)continue;
+        candidates.set(hash,{hash,expected:file,allowNew:priority>0,priority,seeds:s._seeds});
+      }
+      void torbox.automatic(id,[...candidates.values()].sort((a,b)=>b.priority-a.priority||b.seeds-a.seeds));
+    }
     const result=selectStreams(batches,{...options,cached:new Set(files.keys()),
       playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict,files.get(hash))})
       .filter(s=>!s.infoHash&&!s.externalUrl);

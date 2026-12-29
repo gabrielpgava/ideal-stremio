@@ -2,8 +2,8 @@
 - [x] 1.1 Conferir até 96 arquivos em lotes com testes de duplicação, suspensão e falha de arquivo.
 - [x] 1.2 Ampliar fontes e testar a identificação em português e no idioma original.
 ## 2. Faixas
-- [ ] 2.1 Verificar automaticamente itens já registrados e limitar novos cadastros a dois por ficha e cinco a cada 24 horas com persistência privada.
-- [ ] 2.2 Testar isolamento entre fichas, segurança de arquivo, concorrência e falhas da conta.
+- [x] 2.1 Verificar automaticamente itens já registrados e limitar novos cadastros a dois por ficha e cinco a cada 24 horas com persistência privada.
+- [x] 2.2 Testar isolamento entre fichas, segurança de arquivo, concorrência e falhas da conta.
 ## 3. Aceitação
 - [ ] 3.1 Verificar a atualização na VPS pelo Termix, testes, saúde e contagens sanitizadas.
 - [ ] 3.2 Verificar no Stremio se o Ideal aparece primeiro nas fontes, com cartões distintos e idioma confiável.

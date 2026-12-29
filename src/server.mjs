@@ -34,6 +34,21 @@ export function app(settings, request = fetch, {directory,owner}={}) {
   let scanning=false;
   const shelf=native?shelves(request,feature,box):null;
   const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
+  const requests=new Map();
+  // Only paired stream GETs from the split installation can start a background check.
+  function paired(req,type,id,mode,max,dual){
+    if(!box||mode==='todos'||req.method!=='GET'||req.headers.purpose||req.headers['sec-purpose']||
+       req.headers['x-purpose']||req.headers['x-moz'])return false;
+    const key=[type,id,max,dual].join('/');
+    const prev=requests.get(key);
+    if(prev&&prev.until>Date.now()&&prev.mode!==mode){
+      requests.delete(key);
+      return true;
+    }
+    if(requests.size>=64)requests.delete(requests.keys().next().value);
+    requests.set(key,{mode,until:Date.now()+15000});
+    return false;
+  }
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -143,7 +158,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       try { id = decodeURIComponent(encoded); } catch { return missing(); }
       if (!idFormat.test(id) || (type === 'movie' && /:\d+:\d+$/.test(id))) return missing();
       const [choices,times]=await Promise.all([
-        getStreams(type,id,{origin,mode,ceiling,allowDual:dual==='dual'}),
+        getStreams(type,id,{origin,mode,ceiling,allowDual:dual==='dual',analyze:paired(req,type,id,mode,max,dual)}),
         native&&type==='series'?segments(id):[]
       ]);
       const streams=withChapters(native?choices.filter(x=>!x.externalUrl&&!x.infoHash):choices,times);

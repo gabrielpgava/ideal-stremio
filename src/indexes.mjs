@@ -88,6 +88,7 @@ function candidate(row,media) {
     item.subtitles=[sintelPT];
   }
   item._original=media.original;
+  item._media=media;
   const info=classify(item);
   if (match==='pack') item._pack=true;
   if(row.verifyName) {
