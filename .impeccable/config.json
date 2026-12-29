@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "public/configure.html"
+        ],
+        "createdAt": "2026-12-29T02:50:38.256Z",
+        "reason": "Codex verificou as duas seções. O CSS usa padding clamp(18px,4vw,32px). A análise estática perdeu o recuo e o detector com a página renderizada não apontou problema em 390x844 nem em 1280x800."
+      }
+    ]
+  }
+}

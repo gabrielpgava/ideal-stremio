@@ -1,7 +1,7 @@
 :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#edf6f6;background:#04121d;--mint:#79e2cc;--line:#274252;--gold:#f7c875}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:radial-gradient(ellipse at 50% 8%,#10334b,transparent 65%)}
+body{margin:0}
 main{margin:auto;width:min(710px,100%);padding:clamp(14px,4vh,44px) 16px}
 header,section{border:1px solid var(--line);border-radius:20px;padding:clamp(18px,4vw,32px)}
 header{min-height:215px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(90deg,#021627 1%,#021627c9 28%,transparent 78%),url(/cinema.jpg) center 70%/cover}
