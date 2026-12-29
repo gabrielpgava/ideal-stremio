@@ -1,0 +1,4 @@
+- [ ] Consolidar índices, restrições de idioma e ordem dos grupos.
+- [ ] Adicionar credencial privada, verificação de conta, cache e reprodução sob demanda.
+- [ ] Atualizar identidade, descrições, interface e procedimento de instalação.
+- [ ] Verificar com testes locais e validar a atualização sem credenciais reais.
