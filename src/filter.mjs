@@ -1,11 +1,16 @@
 const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 
-export function classify(stream) {
+export function classify(stream,mode) {
   const text = [stream.name, stream.title, stream.description, stream.behaviorHints?.filename]
     .filter(s => typeof s === 'string').map(normalize).join('\n').replaceAll('_',' ');
   const height = [...text.matchAll(/\b(2160|1080|720|576|480|360)p?\b|\b(4k|uhd|8k|4320p?)\b/g)]
     .reduce((max, m) => Math.max(max, m[1] ? Number(m[1]) : /8k|4320/.test(m[2]) ? 4320 : 2160),0);
   const sub = /\b(?:legendad[oa]s?|leg|subbed|sub(?:s)?[. -]?pt[. -]?br)\b|\[l\]/.test(text);
+  if(stream._audio&&stream._verified) {
+    const leg=languageName(stream._subtitleAudio);
+    const kind=mode==='leg'&&leg?'leg':stream._verified==='leg'&&!leg?'unknown':stream._verified;
+    return {kind,height,dual:new Set(stream._audio.audio).size>1};
+  }
   const dual = /\bdual(?:[ .-]?audio)?\b/.test(text);
   // A subtitle marker or flag in a subtitle list is not evidence of Brazilian audio.
   const audio = text.replace(/\b(?:legendas?|subs?|subtitles?|legendad[oa]s?)\b[^\n|]*/g,'');
@@ -86,15 +91,7 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
       if (s.url && s.behaviorHints?.proxyHeaders) continue;
       const key = identity(s);
       if (!key) continue;
-      const info = classify(s);
-      if (s._audio && s._verified) {
-        info.kind=s._verified;
-        if(mode==='leg'&&s._subtitleAudio&&cached.has(s.infoHash)) {
-          if(!languageName(s._subtitleAudio))continue;
-          info.kind='leg';
-        }
-        info.dual=new Set(s._audio.audio).size>1;
-      }
+      const info = classify(s,cached.has(s.infoHash)?mode:undefined);
       if(info.kind==='unknown' && !((episodes||s._audio) && s._unverified)) continue;
       let old = unique.get(key);
       // Um anúncio sem idioma não contradiz outro que identifica o áudio.

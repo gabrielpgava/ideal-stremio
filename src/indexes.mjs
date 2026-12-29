@@ -164,8 +164,8 @@ export async function indexes(request,m,withTorBox=false) {
     if(withTorBox) providers.push(['Índice brasileiro',()=>brazilian(request,m)]);
     const pt=(br??m.name).replace(/[:!?]/g,'').trim();
     providers.push(['The Pirate Bay BR',()=>pirate(request,m,pt+' Dublado')]);
-    if(m.episode) {
-      if(withTorBox) providers.push(['BitSearch',()=>dualEpisodes(request,m)]);
+    if(m.episode||withTorBox) {
+      if(withTorBox&&m.episode) providers.push(['BitSearch',()=>dualEpisodes(request,m)]);
       providers.push(['The Pirate Bay PT',()=>pirate(request,m,pt+' Legendado')]);
       if(br) providers.push(['The Pirate Bay BR',()=>pirate(request,m,m.name.replace(/:/g,'')+' Dublado')]);
     }

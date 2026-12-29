@@ -54,21 +54,58 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     if (!media) return [];
     return indexes(request,media,!!torbox);
   }
-  function lookup(type,id) {
+  function lookup(type,id,mode) {
     const key = type+'/'+id;
     const cached=cache.get(key);
     if (cached?.until>Date.now()) return cached.batches;
-    if (pending.has(key)) return pending.get(key);
-    if (pending.size>=4) throw Error('Servidor ocupado');
-    const work=fetchBatches(type,id).then(batches=>{
-      if (cache.size>=96) cache.delete(cache.keys().next().value);
-      cache.set(key,{batches,until:Date.now()+(batches.some(b=>b.streams.length)?600000:60000)});
-      return batches;
-    }).finally(()=>pending.delete(key));
-    pending.set(key,work);
-    return work;
+    const previous=cached?.valid>Date.now()?cached.batches:null;
+    if (!pending.has(key)) {
+      if (pending.size>=4) {
+        if(previous)return previous;
+        throw Error('Servidor ocupado');
+      }
+      const work=fetchBatches(type,id).then(batches=>{
+        const found=batches.some(b=>b.streams.length);
+        if(!found&&previous) {
+          cached.until=Math.min(cached.valid,Date.now()+30000);
+          return previous;
+        }
+        cache.delete(key);
+        if (cache.size>=96) cache.delete(cache.keys().next().value);
+        cache.set(key,{batches,until:Date.now()+(found?600000:30000),valid:found?Date.now()+3600000:0,empty:new Set()});
+        return batches;
+      }).catch(err=>{
+        if(!previous)throw err;
+        cached.until=Math.min(cached.valid,Date.now()+30000);
+        return previous;
+      }).finally(()=>pending.delete(key));
+      pending.set(key,work);
+    }
+    // Reuse only index metadata. Every stream request still checks the actual files.
+    return previous&&mode&&!cached.empty.has(mode)?previous:pending.get(key);
   }
-  return async (type,id,options)=>{
+  const queue=[];
+  let warming=false;
+  async function warm(ids,priority) {
+    if(torbox?.status().state!=='ready')return;
+    for(const id of ids){
+      const type=id.includes(':')?'series':'movie';
+      if(id===feature.id||cache.get(type+'/'+id)?.until>Date.now())continue;
+      const queued=queue.find(x=>x.id===id);
+      if(queued)queued.priority=Math.max(priority,queued.priority);
+      else queue.push({type,id,priority});
+    }
+    queue.sort((a,b)=>b.priority-a.priority).splice(8);
+    if(warming)return;
+    warming=true;
+    try {
+      while(queue.length&&pending.size<4&&torbox.status().state==='ready'){
+        const {type,id}=queue.shift();
+        try {await lookup(type,id);} catch { /* A ficha pode tentar de novo. */ }
+      }
+    } finally {warming=false;}
+  }
+  async function resolve(type,id,options){
     const fixed = type==='movie' && id===feature.id ? openFilm() : [];
     if (fixed.length && options.ceiling<872) fixed.shift();
     if(type==='movie'&&shelf) {
@@ -78,7 +115,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     const [,season,number]=id.split(':');
     options={...options,episodes:type==='series',episode:season&&number?'T'+Number(season)+' E'+Number(number):''};
     let dynamic;
-    try { dynamic=await lookup(type,id); }
+    try { dynamic=await lookup(type,id,options.mode); }
     catch(err) { if (!fixed.length) throw err; dynamic=[]; }
     let batches=[...fixed,...dynamic];
     if (!torbox) return selectStreams(batches,options);
@@ -100,8 +137,16 @@ export function nativeResolver(request=fetch,torbox,shelf) {
       return [item];
     })}));
     if(torbox.annotate) batches=torbox.annotate(batches,id);
-    return selectStreams(batches,{...options,cached:new Set(files.keys()),
+    const result=selectStreams(batches,{...options,cached:new Set(files.keys()),
       playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict,files.get(hash))})
       .filter(s=>!s.infoHash&&!s.externalUrl);
-  };
+    const entry=cache.get(type+'/'+id);
+    if(!result.length&&entry?.batches===dynamic){
+      entry.empty.add(options.mode);
+      entry.until=Math.min(entry.until,Date.now()+30000);
+    }
+    return result;
+  }
+  resolve.warm=warm;
+  return resolve;
 }

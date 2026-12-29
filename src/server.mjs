@@ -32,7 +32,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
   const box=native && owner && directory ? torBox({request,directory}) : null;
   const segments=segmentService(request);
   let scanning=false;
-  const shelf=native?shelves(request,feature):null;
+  const shelf=native?shelves(request,feature,box):null;
   const getStreams = native ? nativeResolver(request,box,shelf) : resolver(providers,request);
   return createServer(async (req, res) => {
     res.setHeader('Cache-Control','private, no-store');
@@ -90,6 +90,8 @@ export function app(settings, request = fetch, {directory,owner}={}) {
         if(!file) return send(503,{error:'Não foi possível validar o vídeo.'});
         res.writeHead(file.status,file.headers);
         if(!file.body)return res.end();
+        const episode=file.firstRequest&&box.episode(play[1])?.match(/^(tt\d+:\d+:)(\d{1,5})$/);
+        if(episode)void getStreams.warm([episode[1]+(+episode[2]+1)],2);
         try {await pipeline(file.body,res);} catch {res.destroy();}
         return;
       }
@@ -131,8 +133,10 @@ export function app(settings, request = fetch, {directory,owner}={}) {
         const skip=Number(params.get('skip')||0);
         if(!Number.isInteger(skip)||skip<0) return missing();
         const kind=catalog==='ideal-leg'?'leg':'dub';
-        const metas=await shelf.list(kind,{origin,ceiling,allowDual:dual==='dual',search:params.get('search')||'',skip});
-        return send(200,{metas,cacheMaxAge:metas.length>1?1800:60});
+        const search=params.get('search')||'';
+        const metas=await shelf.list(kind,{origin,ceiling,allowDual:dual==='dual',search,skip});
+        if(box)void getStreams.warm(metas.slice(0,search?4:2).map(m=>m.id),search?1:0);
+        return send(200,{metas,cacheMaxAge:metas.length>1?120:60});
       }
       let id;
       try { id = decodeURIComponent(encoded); } catch { return missing(); }

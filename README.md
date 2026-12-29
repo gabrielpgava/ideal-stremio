@@ -112,3 +112,9 @@ docker run -d --name ideal-stremio --restart unless-stopped \
 `node --test` verifica a separação, os perfis estáticos, os IDs de episódios, o isolamento de falhas, as consultas simultâneas e as rotas reais com provedores simulados. `node scripts/demo.mjs` regenera os JSON públicos de forma determinística. Protocolo de referência em [Stremio Addon SDK](https://stremio.github.io/stremio-addon-sdk/protocol.html).
 
 A versão inicial usa um único destino de reprodução por resultado e ignora entradas com cabeçalhos de proxy privados. O controle de idioma classifica as versões sinalizadas pelo provedor. Ele não substitui a seleção de faixa em um arquivo com múltiplos áudios.
+
+### Carregamento das fichas
+
+Na VPS, o Ideal confere as capas dos próprios catálogos em lotes de até 24 arquivos. Reutiliza essa consulta por dois minutos e confere o arquivo de novo ao abrir a ficha. A pesquisa detalhada começa pelos dois primeiros filmes de cada catálogo ou pelos quatro primeiros de cada busca. Uma fila de até oito títulos dá prioridade ao próximo episódio da mesma temporada quando há uma primeira resposta de vídeo. A antecipação consulta apenas metadados públicos. Não registra itens no TorBox nem lê o histórico da família.
+
+Os dois addons compartilham o índice em memória. Os resultados duram dez minutos. Ao renovar, o Ideal pode usar a lista anterior por até uma hora, sujeita a uma nova consulta de disponibilidade. Uma resposta sem opções permite nova pesquisa após 30 segundos, no próximo pedido. Credenciais, tickets e vídeos ficam fora desse índice. Os pedidos de catálogo não trazem a lista Continuar assistindo ou a ordem das buscas de outros addons.

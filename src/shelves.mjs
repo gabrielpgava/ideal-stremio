@@ -27,7 +27,7 @@ function release(row,kind) {
 }
 
 // Each list is built from tagged releases. Keep the last good list during a short outage.
-export function shelves(request,feature) {
+export function shelves(request,feature,box) {
   const store=new Map(),pending=new Map();
   async function load(kind) {
     const prev=store.get(kind);
@@ -52,14 +52,25 @@ export function shelves(request,feature) {
   return {
     async list(kind,{allowDual,ceiling,search='',skip=0,origin}) {
       const rows=await load(kind);
+      const files=box&&await box.catalogFiles(kind,rows.map(r=>r.stream.infoHash));
       const metas=new Map();
       for(const r of rows) {
-        if(r.height>ceiling || (!allowDual&&r.dual) || metas.has(r.id) || r.id===feature.id) continue;
-        const tag=kind==='dub'?'Dublado em português':'Legendado em português';
+        if(metas.has(r.id)||r.id===feature.id) continue;
+        let info=r;
+        if(box) {
+          const file=files.get(r.stream.infoHash);
+          if(!file)continue;
+          const stream={...r.stream,behaviorHints:{filename:file.short_name??file.name??file.filename}};
+          const [batch]=box.annotate([{streams:[stream]}],r.id);
+          info=classify(batch.streams[0],kind);
+          if(info.kind!==kind)continue;
+        }
+        if(info.height>ceiling||(!allowDual&&info.dual))continue;
+        const tag=kind==='dub'?'Dublado':'Legendado';
         const meta={type:'movie',id:r.id,name:r.name,releaseInfo:r.year,
           poster:'https://images.metahub.space/poster/medium/'+r.id+'/img',
           background:'https://images.metahub.space/background/medium/'+r.id+'/img',
-          description:[r.name+' ('+r.year+')',tag,r.height?r.height+'p':'',r.dual?'Áudio duplo':''].filter(Boolean).join(' • ')};
+          description:[r.name+' ('+r.year+')',tag,info.height?info.height+'p':'',info.dual?'Áudio duplo':''].filter(Boolean).join(' • ')};
         metas.set(r.id,meta);
       }
       metas.set(feature.id,{...feature,background:origin+'/cinema.jpg'});

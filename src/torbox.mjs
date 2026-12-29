@@ -157,7 +157,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const result=await sharedQuery(ids,false).catch(()=>new Set());
     return verifiedUntil>clock()?result:new Set();
   }
-  async function inspect(hashes,id,strict=false) {
+  async function inspect(hashes,id='',strict=false) {
     const found=new Map();
     const ids=[...new Set(hashes)].slice(0,24);
     if(!ids.length||!await verify()) return found;
@@ -168,6 +168,22 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       }
     } catch {return new Map();}
     return found;
+  }
+  const catalogCache=new Map();
+  async function catalogFiles(kind,hashes) {
+    const ids=[...new Set(hashes)].slice(0,100);
+    const rev=revision,signature=ids.join(',');
+    const saved=catalogCache.get(kind);
+    if(saved?.rev===rev&&saved.signature===signature&&saved.until>clock()&&verifiedUntil>clock())
+      return saved.files;
+    const files=new Map();
+    for(let i=0;i<ids.length;i+=24){
+      const batch=await inspect(ids.slice(i,i+24));
+      if(revision!==rev||verifiedUntil<=clock())return new Map();
+      for(const [hash,file] of batch)files.set(hash,file);
+    }
+    catalogCache.set(kind,{rev,signature,files,until:clock()+2*minute});
+    return files;
   }
   function ticket(hash,id,origin,strict=false,expected) {
     const ref=randomBytes(24).toString('hex');
@@ -224,6 +240,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       if(e?.message==='invalid video'||entry.stage==='arquivo') {
         if(blocked.size>=1024) blocked.delete(blocked.values().next().value);
         blocked.add(entry.hash);
+        catalogCache.clear();
       }
       return null;
     }).finally(()=>{delete entry.work;});
@@ -274,7 +291,9 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       },
       flush(){if(left)throw Error('range');}
     }));
-    return {status:range?206:200,headers,body};
+    const firstRequest=!entry.served;
+    entry.served=true;
+    return {status:range?206:200,headers,body,firstRequest};
   }
-  return {configure,status,cached,inspect,ticket,play,episode,scan,media,annotate:tracks.annotate};
+  return {configure,status,cached,inspect,catalogFiles,ticket,play,episode,scan,media,annotate:tracks.annotate};
 }

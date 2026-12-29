@@ -201,3 +201,22 @@ test('Os dois addons compartilham apenas a consulta simultânea e validam cada a
   assert.equal((await c.box.inspect([hash],'tt1000000')).size,0);
   assert.equal(c.box.status().state,'paused');
 });
+
+test('Catálogo valida lotes de filmes sem cadastrar itens e não reaproveita a conta pausada',async t=>{
+  const c=setup(t);
+  await c.box.configure('save',key);
+  c.calls.length=0;
+  const hashes=[...Array.from({length:24},(_,i)=>String(i+1).padStart(40,'a')),hash];
+  const list=()=>c.box.catalogFiles('dub',hashes);
+  const both=await Promise.all([list(),list()]);
+  assert.ok(both.every(files=>files.size===1&&files.has(hash)));
+  assert.equal((await list()).size,1);
+  assert.deepEqual(c.calls,['checkcached','checkcached']);
+  assert.equal(c.cdnRequests,0);
+  c.now+=121000;
+  c.fail='checkcached';
+  assert.equal((await list()).size,0);
+  assert.equal(c.box.status().state,'paused');
+  assert.equal((await list()).size,0);
+  assert.equal(c.calls.length,3);
+});
