@@ -115,12 +115,18 @@ export function app(settings, request = fetch, {directory,owner}={}) {
           }
           const {box,getStreams}=current;
           if(!box)return missing();
-          if(input.action==='scan'){
+          if(input.action==='scan'||input.action==='coverage'){
             if(current.scanning) return send(409,{error:'Análise em curso'});
             if(typeof input.id!=='string'||!/^tt\d{5,12}(:\d{1,4}:\d{1,5})?$/.test(input.id))return missing();
             current.scanning=true;
             try {
               const type=input.id.includes(':')?'series':'movie';
+              if(input.action==='coverage'){
+                if(!local||uuid||req.headers['x-forwarded-for']||
+                  !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return missing();
+                const counts=await getStreams(type,input.id,{mode:'todos',ceiling:2160,allowDual:true,diagnose:true});
+                return send(200,counts);
+              }
               const list=await getStreams(type,input.id,{mode:'todos',ceiling:1080,allowDual:true,origin:mediaOrigin});
               const reports=[];
               for(const stream of list.filter(x=>x.url?.startsWith(mediaOrigin+'/play/')).slice(0,input.limit===4?4:5)){

@@ -156,6 +156,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     }
     const [,season,number]=id.split(':');
     options={...options,episodes:type==='series',episode:season&&number?'T'+Number(season)+' E'+Number(number):''};
+    const report=options.diagnose?{cached:new Set(),warm:cache.get(type+'/'+id)?.until>Date.now()}:null;
     let dynamic;
     try { dynamic=await lookup(type,id,options.mode); }
     catch(err) { if (!fixed.length) throw err; dynamic=[]; }
@@ -164,7 +165,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     const inspect=batches.flatMap(b=>b.streams.filter(x=>x.infoHash));
     const hashes=inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
       Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash);
-    const files=await torbox.inspect([...new Set(hashes)],id);
+    const files=await torbox.inspect([...new Set(hashes)],id,report);
     if(options.analyze&&type==='series')void prepareSeries(id);
     batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
       if(!s.infoHash)return [s];
@@ -181,6 +182,18 @@ export function nativeResolver(request=fetch,torbox,shelf) {
       return [item];
     })}));
     if(torbox.annotate) batches=torbox.annotate(batches,id);
+    if(report){
+      if(hashes.length&&!report.complete)throw Error('Consulta incompleta');
+      const count=items=>new Set(items.map(x=>x.infoHash).filter(Boolean)).size;
+      const summary=(before,after)=>({
+        candidates:count(before),cached:count(before.filter(s=>report.cached.has(s.infoHash))),
+        safe:count(before.filter(s=>files.has(s.infoHash))),matched:count(after),
+        dual:count(after.filter(s=>classify(s).dual)),analyzed:count(after.filter(s=>s._audio))
+      });
+      return {warm:report.warm,total:summary(inspect,batches.flatMap(b=>b.streams)),
+        sources:dynamic.map((b,i)=>({label:b.label,...summary(b.streams,batches[fixed.length+i].streams)}))
+          .filter(b=>b.candidates)};
+    }
     if(options.analyze&&id!==feature.id&&torbox.automatic){
       const candidates=new Map();
       for(const {streams} of batches)for(const s of streams){

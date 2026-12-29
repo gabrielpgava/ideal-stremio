@@ -10,6 +10,17 @@ try {
   }
   for(const id of process.argv.slice(2,8)){
     if(!/^tt\d{5,12}(:\d{1,4}:\d{1,5})?$/.test(id))continue;
+    if(process.argv.includes('--coverage')){
+      const owner=readFileSync('/etc/ideal-stremio/owner','utf8').trim();
+      const res=await fetch(origin+'/'+key+'/torbox',{method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+        headers:{origin,'content-type':'application/json','x-ideal-owner':owner},
+        body:JSON.stringify({action:'coverage',id})});
+      if(!res.ok)throw Error();
+      const {warm,total,sources}=await res.json();
+      console.log(id,warm?'índice pronto':'nova consulta','| candidatos, cache, arquivo seguro, título, duplo, analisado');
+      for(const x of [...sources,total])console.log(x.label??'Sem duplicatas',x.candidates,x.cached,x.safe,x.matched,x.dual,x.analyzed);
+      continue;
+    }
     const path='/2160/dual/stream/'+(id.includes(':')?'series':'movie')+'/'+id+'.json';
     const t=Date.now();
     const counts=await Promise.all(['dub','leg'].map(async mode=>{

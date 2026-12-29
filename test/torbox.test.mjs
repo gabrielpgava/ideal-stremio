@@ -248,3 +248,32 @@ test('A ficha deduplica antes de consultar 96 candidatos, descarta pacotes inseg
   assert.equal(box.status().state,'paused');
   assert.deepEqual(batches,[24,24,24,24,24,24]);
 });
+
+test('Diagnóstico local exige administrador e resume o cache sem expor arquivos nem solicitar mídia',async t=>{
+  const c=setup(t),owner='f'.repeat(40),secret='b'.repeat(48);
+  await c.box.configure('save',key);
+  const server=app({key:secret,native:true},async(u,opts)=>{
+    if(u.hostname==='api.torbox.app')return c.request(u,opts);
+    if(u.hostname!=='api.knaben.org') throw Error();
+    return Response.json({hits:['a','b','b'].map(s=>({hash:s.repeat(40),seeders:5,title:'Sintel 2010 Dublado 720p'}))});
+  },{directory:c.directory,owner});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const inspect=(token,headers={})=>fetch(origin+'/'+secret+'/torbox',{method:'POST',
+    headers:{origin,'content-type':'application/json','X-Ideal-Owner':token,...headers},
+    body:JSON.stringify({action:'coverage',id:'tt1727587'})});
+  assert.equal((await inspect('wrong')).status,404);
+  assert.equal((await inspect(owner,{'x-forwarded-for':'192.0.2.1'})).status,404);
+  const data=await (await inspect(owner)).json();
+  const total={candidates:2,cached:1,safe:1,matched:1,dual:0,analyzed:0};
+  assert.deepEqual(data,{warm:false,total,sources:[{label:'Knaben',...total}]});
+  assert.equal((await (await inspect(owner)).json()).warm,true);
+  assert.ok(c.calls.every(x=>x==='me'||x==='checkcached'));
+  assert.equal(c.cdnRequests,0);
+  c.fail='checkcached';
+  const failed=await inspect(owner);
+  assert.notEqual(failed.status,200);
+  assert.equal((await failed.json()).total,undefined);
+});

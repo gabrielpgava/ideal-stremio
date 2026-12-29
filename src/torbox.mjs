@@ -164,7 +164,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const result=await sharedQuery(ids,false).catch(()=>new Set());
     return verifiedUntil>clock()?result:new Set();
   }
-  async function inspectBatches(ids,id='') {
+  async function inspectBatches(ids,id='',report) {
     const found=new Map();
     const rev=revision;
     if(!ids.length||!await verify()) return found;
@@ -173,17 +173,20 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
         guard(rev);
         if(verifiedUntil<=clock())return new Map();
         for(const item of await sharedQuery(ids.slice(i,i+24),true)){
+          report?.cached.add(item.hash.toLowerCase());
           const file=episodeFile(item.files,id);
           if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
         }
       }
       guard(rev);
     } catch {return new Map();}
-    return verifiedUntil>clock()?found:new Map();
+    if(verifiedUntil<=clock())return new Map();
+    if(report)report.complete=true;
+    return found;
   }
-  function inspect(hashes,id) {
+  function inspect(hashes,id,report) {
     const ids=[...new Set(hashes)].filter(h=>/^[0-9a-f]{40}$/.test(h)&&h!==emptyHash);
-    return inspectBatches(ids.slice(0,96),id);
+    return inspectBatches(ids.slice(0,96),id,report);
   }
   const catalogCache=new Map();
   async function catalogFiles(kind,hashes) {
