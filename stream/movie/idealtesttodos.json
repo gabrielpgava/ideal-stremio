@@ -2,8 +2,8 @@
   "streams": [
     {
       "name": "Ideal • Dublado\nYouTube",
-      "description": "Disney+ Brasil",
-      "title": "Disney+ Brasil",
+      "description": "Disney+ Brasil · YouTube",
+      "title": "Disney+ Brasil · YouTube",
       "ytId": "TkmbIPyNSFQ",
       "behaviorHints": {
         "bingeGroup": "ideal-dub-Disney+ Brasil-0-single"
@@ -20,8 +20,8 @@
     },
     {
       "name": "Ideal • Legendado\nYouTube",
-      "description": "Disney+ Brasil",
-      "title": "Disney+ Brasil",
+      "description": "Disney+ Brasil · YouTube",
+      "title": "Disney+ Brasil · YouTube",
       "ytId": "QUTRrn8G_bc",
       "behaviorHints": {
         "bingeGroup": "ideal-leg-Disney+ Brasil-0-single"

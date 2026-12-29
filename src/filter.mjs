@@ -50,12 +50,12 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
       .sort((a,b) => Number(a.dual) - Number(b.dual) || b.height - a.height);
     for (const { s, height, dual, label } of group.slice(0,maxPerGroup)) {
       const language = kind === 'dub' ? 'Dublado' : 'Legendado';
-      const quality = height ? height + 'p' : 'Resolução não informada';
+      const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Resolução não informada';
       const bytes = s.behaviorHints?.videoSize ?? s._sizeBytes;
       const size = ['number','string'].includes(typeof bytes) ? Number(bytes) : 0;
       const description = [label, dual ? 'Dual • selecione a faixa de áudio' : '',
         size > 0 && Number.isFinite(size) ? (size/1073741824).toFixed(2) + ' GB' : '',
-        s.infoHash ? 'P2P' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
+        s.infoHash ? 'P2P' : '', s.ytId ? 'YouTube' : '', s.externalUrl ? 'Abrir no navegador' : ''].filter(Boolean).join(' · ');
       const item = {name: 'Ideal • ' + language + '\n' + quality, description, title: description};
       const locator = s.url ? 'url' : s.infoHash ? 'infoHash' : s.ytId ? 'ytId' : 'externalUrl';
       item[locator] = s[locator];

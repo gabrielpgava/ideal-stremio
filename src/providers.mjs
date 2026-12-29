@@ -9,6 +9,10 @@ export function providerBase(value) {
 
 export function validateSettings(settings) {
   if (!/^[a-zA-Z0-9_-]{32,100}$/.test(settings?.key ?? '')) throw Error('Chave de instalação inválida.');
+  if (settings.native === true) {
+    if (settings.providers?.length) throw Error('Modo nativo não aceita outros addons.');
+    return {key: settings.key, native:true};
+  }
   if (!Array.isArray(settings.providers) || !settings.providers.length || settings.providers.length > 8)
     throw Error('Configure de 1 a 8 provedores.');
   return {key:settings.key, providers:settings.providers.map((p,i) => ({

@@ -4,6 +4,12 @@ import { createInterface } from 'node:readline/promises';
 import { providerBase } from '../src/providers.mjs';
 
 const key = randomBytes(24).toString('hex');
+if (process.argv.includes('--native')) {
+  writeFileSync('config.local.json',JSON.stringify({key,native:true},null,2)+'\n',{flag:'wx',mode:0o600});
+  console.log('Modo nativo. A chave foi criada somente neste servidor.');
+  console.log('Configuração privada em /'+key+'/configure');
+  process.exit(0);
+}
 const providers = [];
 const input = createInterface({input:process.stdin,output:process.stdout});
 try {

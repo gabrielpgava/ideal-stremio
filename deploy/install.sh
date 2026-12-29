@@ -12,10 +12,10 @@ for path in "$app" "$unit"; do
 done
 if ss -ltnH 'sport = :7000' | grep -q .; then echo 'Porta 7000 ocupada.' >&2; exit 1; fi
 /usr/bin/node -e 'if (parseInt(process.versions.node)<20) process.exit(1)'
-/usr/bin/node --test
+/usr/bin/node --test --test-concurrency=1
 install -d -m 0700 "$config"
 if [ ! -e "$config/config.local.json" ]; then
-  (cd "$config" && /usr/bin/node "$base/scripts/setup.mjs")
+  (cd "$config" && /usr/bin/node "$base/scripts/setup.mjs" "$@")
 fi
 /usr/bin/node --input-type=module -e 'import {readFileSync} from "node:fs"; import {validateSettings} from "./src/providers.mjs"; try {validateSettings(JSON.parse(readFileSync("/etc/ideal-stremio/config.local.json")))} catch {process.exit(1)}'
 install -d -m 0755 "$app" "$app/src" "$app/public"

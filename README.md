@@ -1,6 +1,16 @@
 # Ideal Stremio
 
-Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Você pode instalar os perfis separados na mesma conta do Stremio. O addon organiza somente as respostas dos provedores que você configura nele. Outros addons instalados continuam exibindo seus próprios resultados.
+Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Você pode instalar os perfis separados na mesma conta do Stremio. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
+
+## Servidor nativo • 0.2.0
+
+Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Escolha o perfil, copie o link e instale-o no Stremio. Mantenha esse endereço privado.
+
+O catálogo de teste inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
+
+Para os demais títulos, o serviço recebe IDs IMDb, consulta metadados do IMDb e pesquisa na [API v2 do Knaben](https://knaben.org/api/v2/). Rejeita nomes que não correspondem ao título, ano ou episódio, pacotes de temporada e resultados sem identificação de idioma. A disponibilidade depende do índice, do nome usado no lançamento e do número de pessoas compartilhando o arquivo. O modo nativo guarda temporariamente os resultados em memória por até 10 minutos. A consulta de metadados pode mudar ou ficar indisponível.
+
+Somente o player inicia a reprodução. Selecione apenas material que você tem autorização para acessar. Um resultado P2P exige um cliente compatível e pode expor o IP do dispositivo aos demais participantes. O servidor não entra na rede P2P nem registra histórico de reprodução. Os serviços de pesquisa recebem o ID ou os termos da busca.
 
 ## Teste direto no GitHub
 
@@ -14,9 +24,9 @@ Copie uma das URLs e cole na busca de addons do Stremio. Confirme a instalação
 
 A demonstração é estática. Ela usa os links do canal Disney+ Brasil para o teaser [dublado](https://www.youtube.com/watch?v=TkmbIPyNSFQ) e [legendado](https://www.youtube.com/watch?v=QUTRrn8G_bc). Em clientes sem suporte ao YouTube, escolha **Navegador**. O **Teste MP4** é um vídeo próprio de oito segundos sem som que verifica a reprodução direta. Nenhuma URL de provedor pessoal faz parte da demonstração.
 
-## Usar com seus filmes e séries
+## Modo opcional com manifestos externos
 
-O servidor consulta por ID do IMDb ou TMDB as fontes que você adicionar. O catálogo e a busca podem continuar com o Cinemeta. Apenas use provedores de confiança e material autorizado. O servidor repassa referências de reprodução ao player e não baixa nem armazena os vídeos. Resultados P2P estão identificados e dependem do suporte do cliente.
+Quando configurado nesse modo, o servidor consulta por ID do IMDb ou TMDB as fontes que você adicionar. O catálogo e a busca podem continuar com o Cinemeta. Apenas use provedores de confiança e material autorizado. O servidor repassa referências de reprodução ao player e não baixa nem armazena os vídeos. Resultados P2P estão identificados e dependem do suporte do cliente.
 
 ### No computador
 
