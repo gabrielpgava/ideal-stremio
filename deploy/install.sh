@@ -36,4 +36,4 @@ instalar_unidade "$unit"
 systemctl daemon-reload
 systemctl enable --now ideal-stremio.service
 verificar_servico
-printf '\nServidor local ativo. Configure o proxy HTTPS para 127.0.0.1:7000.\n'
+printf '\nIdeal ativo em 127.0.0.1:7000.\n'

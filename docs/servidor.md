@@ -20,11 +20,17 @@ curl -qfsS https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/ins
 
 Se já estiver como root, substitua `sudo sh` por `sh`. O comando executa código da `main` como administrador. Você pode revisar o [instalador](../install.sh) e os [scripts de implantação](../deploy/) antes de executar. O Ideal usa o Node de `/usr/bin/node` a partir de 20.19. Em x64 e ARM64, se precisar, baixa o [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) para uso exclusivo do serviço em `/opt` e verifica o [SHA-256](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) antes de extrair.
 
-1. Confira se `curl -fsS http://127.0.0.1:7000/health` retorna `{"ok":true}`.
-2. Aponte seu domínio para o servidor. Encaminhe o HTTPS para `127.0.0.1:7000` com seu proxy. Veja o [exemplo do Caddy](../deploy/Caddyfile.example). Mantenha a porta 7000 restrita ao servidor e evite registrar caminhos privados nos logs.
-3. Abra `https://SEU-DOMINIO/configure` e salve a página nos favoritos. Instale Dublado e Legendado a partir dessa mesma página.
+1. Aponte o registro A do domínio para o IPv4 público do servidor. Se houver AAAA, confira se o IPv6 também chega ao servidor. Deixe as portas TCP 80 e 443 acessíveis pela internet.
+2. Execute o comando em um terminal interativo. Digite apenas o domínio quando solicitado. O instalador usa o [HTTPS automático do Caddy](https://caddyserver.com/docs/automatic-https) e instala o pacote do Debian se necessário. Se o Caddy já atende outros sites, o instalador guarda uma cópia do Caddyfile, acrescenta o bloco do Ideal, valida e recarrega o serviço.
+3. Aguarde a emissão do certificado. O instalador testa o redirecionamento de configuração e compara o arquivo público do configurador com o da instalação. Quando o link aparecer, abra-o e salve a página nos favoritos. Use essa mesma página para instalar Dublado e Legendado.
 
-Para atualizar, repita a linha entre sessões de reprodução. A atualização reinicia o Ideal e preserva os links, `/etc/ideal-stremio`, `/var/lib/ideal-stremio` e o proxy. Uma instalação incompleta ou um serviço parado interrompe o comando. Confira `systemctl status ideal-stremio` e os caminhos indicados antes de tentar de novo. O comando não altera DNS nem firewall.
+O instalador guarda só o nome do domínio em `/etc/ideal-stremio/domain`. A página pública `/configure` cria uma configuração nova a cada acesso. Para editar uma configuração existente, use seu favorito privado.
+
+**Proxy próprio.** Deixe o campo em branco para preservar seu proxy. Sem terminal interativo, essa etapa também é ignorada. Se outro serviço já ocupa as portas, encaminhe o HTTPS para `127.0.0.1:7000` nele. Veja o [exemplo do Caddy](../deploy/Caddyfile.example). Mantenha a porta 7000 local e evite logs com caminhos privados.
+
+**Se o HTTPS falhar**, confira DNS e portas. O script desfaz o bloco que acrescentou ao Caddyfile e mantém o Ideal instalado. Corrija o problema e repita o comando. Verifique o serviço local com `curl -fsS http://127.0.0.1:7000/health`.
+
+Para atualizar, repita a linha entre sessões de reprodução. A atualização reinicia o Ideal e preserva os links, `/etc/ideal-stremio`, `/var/lib/ideal-stremio` e os demais sites do proxy. Uma instalação incompleta ou um serviço parado interrompe o comando. Confira `systemctl status ideal-stremio` e os caminhos indicados antes de tentar de novo. O comando não altera DNS nem firewall.
 
 Para instalar a partir de uma cópia local revisada, use `sudo sh deploy/install.sh --native`. Para desenvolvimento local, execute `node scripts/setup.mjs --native` e `node src/server.mjs`. Guarde o caminho privado mostrado pelo assistente.
 

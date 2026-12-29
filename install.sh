@@ -41,14 +41,14 @@ instalar_ideal() {
   curl -qfsS --proto '=https' --connect-timeout 10 --max-time 120 --retry 2 \
     -o ideal.tgz https://codeload.github.com/gabrielpgava/ideal-stremio/tar.gz/refs/heads/main
   tar -xzf ideal.tgz --strip-components=1 --no-same-owner --no-same-permissions
-  [ -f src/server.mjs ] && [ -f deploy/runtime.sh ] && [ -f "deploy/$acao.sh" ] || falha 'Pacote do Ideal incompleto.'
+  [ -f src/server.mjs ] && [ -f deploy/runtime.sh ] && [ -f deploy/https.sh ] && [ -f "deploy/$acao.sh" ] || falha 'Pacote do Ideal incompleto.'
   if [ "$acao" = install ]; then
     sh deploy/install.sh --native </dev/null
-    echo 'Depois de configurar o HTTPS, abra https://SEU-DOMINIO/configure e salve a página nos favoritos.'
   else
     sh deploy/update.sh </dev/null
     echo 'Ideal atualizado. Continue usando seus links atuais.'
   fi
+  sh deploy/https.sh </dev/null
 }
 
 # Ao receber o script por um pipe, só começamos depois de ler a função inteira.

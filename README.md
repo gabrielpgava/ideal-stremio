@@ -29,6 +29,10 @@ curl -qfsS https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/ins
 
 Se já estiver como root, troque `sudo sh` por `sh`. O [instalador](install.sh) executa a versão da `main` como administrador.
 
-Na primeira instalação, [configure o HTTPS](docs/servidor.md#hospedagem-própria) para `127.0.0.1:7000` e abra `https://SEU-DOMINIO/configure`. Para atualizar, repita o comando. Os links e as configurações continuam os mesmos.
+Antes de começar, aponte um domínio para o servidor e deixe as portas 80 e 443 disponíveis. Quando o instalador perguntar, digite só o domínio, por exemplo `ideal.seusite.com.br`.
+
+O instalador configura o HTTPS pelo Caddy e testa o acesso. Abra o link exibido no final para instalar **Dublado** e **Legendado**. Salve a página nos favoritos.
+
+Para atualizar, repita o comando. O domínio salvo e os links continuam os mesmos. Se preferir gerenciar o proxy por conta própria, pressione Enter sem digitar um domínio. [Consulte o guia de hospedagem](docs/servidor.md#hospedagem-própria).
 
 [Configuração local](http://127.0.0.1:7000/configure) · [Servidor, TorBox e testes](docs/servidor.md) · [SDK](docs/README.md)
