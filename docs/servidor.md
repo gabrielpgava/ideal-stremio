@@ -68,6 +68,12 @@ Essa preparação não consulta o TorBox nem consome vagas de análise. Cada fic
 
 Uma capa no catálogo não garante que uma cópia em cache esteja disponível. O servidor de produção usa o modo nativo, exige TorBox para os resultados dos índices e não entrega P2P diretamente. Sem o TorBox permanecem apenas as fontes independentes de teste. Entradas com extensão perigosa, listas ambíguas ou sem arquivo elegível são descartadas. Os formatos verificados no caminho TorBox são MKV, WebM, MP4 e M4V. Antes de servir o arquivo, o servidor exige uma faixa de vídeo no cabeçalho do contêiner. Uma extensão ou um cabeçalho válido por si só não elimina todo risco. Mantenha o cliente atualizado.
 
+### Recuperação de filmes e episódios
+
+Quando uma edição já analisada desaparece da busca, o Ideal procura a mesma edição entre os registros da conta. Ele percorre a [lista do TorBox](https://api-docs.torbox.app/operations/get_torrent_list) em páginas de 100 até o fim. A primeira consulta com análises salvas cria o índice. Os dois addons usam o mesmo índice por dez minutos. A próxima consulta após esse prazo atualiza a lista. As análises novas entram também no índice ativo.
+
+Cada instalação guarda o arquivo privado `library.local.json` com os identificadores e o estado de conclusão. As faixas ficam em `tracks.local.json`, sem descartar as antigas ao chegar a 500. Relatórios já descartados precisam de nova análise. O Ideal continua conferindo a disponibilidade e os arquivos antes de oferecer uma opção. A paginação não cadastra itens nem consome as vagas de análise.
+
 ### TorBox opcional em instalação nativa com systemd
 
 O administrador usa o link privado de configuração acrescido de `#torbox=SEGREDO`, substituindo SEGREDO pelo conteúdo de `/etc/ideal-stremio/owner`. Guarde o endereço completo em local seguro. O fragmento é uma credencial administrativa e não faz parte do manifesto. Para revogá-lo, substitua o arquivo por outro segredo aleatório com 40 dígitos hexadecimais, mantenha a permissão 0600 e reinicie o serviço. Use HTTPS. O TorBox requer uma [API key](https://torbox.app/settings) e um plano pago ativo. O campo só grava a chave, sem exibi-la novamente. A chave vale para todos os dispositivos e fica no arquivo privado `/var/lib/ideal-stremio/torbox.local.json`, com permissão 0600. A instalação padrão sem systemd funciona com os índices e sem gestão do TorBox.

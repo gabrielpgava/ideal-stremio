@@ -38,8 +38,10 @@ function fake(t){
         state.checks++;
         return ok(u.searchParams.get('hash').split(',').map(h=>({hash:h,files:state.files??[file]})));
       case 'mylist':
+        if(u.searchParams.has('id'))return ok(state.list.find(x=>x.id===+u.searchParams.get('id')));
         state.lookups++;
-        return ok(state.list);
+        const offset=Number(u.searchParams.get('offset'));
+        return ok(state.list.slice(offset,offset+Number(u.searchParams.get('limit'))));
       case 'createtorrent':{
         const h=options.body.get('magnet').slice(-40);
         state.adds.push(h);
@@ -236,4 +238,72 @@ test('Episódio analisado volta sem índice, com cache atual e sem novo cadastro
   s.files=[video];s.list=[];
   await s.box.configure('save',key+'2');
   assert.deepEqual(await get(),[]);
+});
+
+test('Filme antigo na terceira página volta após reinício sem índice externo ou novo cadastro',async t=>{
+  const s=fake(t);
+  const {trackStore}=await import('../src/audio.mjs');
+  const {nativeResolver}=await import('../src/native.mjs');
+  const tracks=trackStore(s.directory);
+  const report={video:true,total:file.size,audio:['pt-BR','en'],subtitles:['pt']};
+  tracks.store(hash(201),id,report);
+  const history=join(s.directory,'tracks.local.json');
+  const rows=JSON.parse(readFileSync(history));
+  for(let i=0;i<500;i++)rows.push([i.toString(16).padStart(64,'0'),report]);
+  writeFileSync(history,JSON.stringify(rows));
+  trackStore(s.directory).store(hash(202),id,report);
+  assert.deepEqual(trackStore(s.directory).read(hash(201),id),report);
+  s.list=Array.from({length:201},(_,i)=>({hash:hash(i+1),id:i+1,download_finished:true,files:[file]}));
+  const request=async(u,opts)=>u.hostname==='torrents-csv.com'?Response.json({torrents:[]}):s.request(u,opts);
+  const get=async mode=>nativeResolver(request,s.box)('movie',id,{mode,ceiling:1080,origin:'https://example.test'});
+  await s.open();
+  const [dub,leg]=await Promise.all([get('dub'),get('leg')]);
+  assert.equal(dub.length,1);
+  assert.equal(leg.length,1);
+  assert.equal(s.lookups,3);
+  const path=join(s.directory,'library.local.json');
+  assert.equal(statSync(path).mode&0o777,0o600);
+  const data=readFileSync(path,'utf8');
+  assert.equal(JSON.parse(data).rows.length,201);
+  for(const secret of [key,file.name,id,'https://'])assert.ok(!data.includes(secret));
+  await s.open();
+  const [again]=await get('dub');
+  assert.ok(await s.box.play(again.url.split('/').pop()));
+  assert.equal(s.lookups,3);
+  assert.deepEqual(s.adds,[]);
+  s.files=[{...file,name:'Garden.2024.Dual.1080p.mkv'}];
+  assert.deepEqual(await get('dub'),[]);
+  s.now+=601000;
+  s.files=[file];s.list=[];
+  assert.deepEqual(await get('dub'),[]);
+  assert.equal(s.lookups,4);
+});
+
+test('Uma nova análise entra no índice de imediato e continua após reiniciar',async t=>{
+  const s=fake(t);
+  await s.open();
+  await s.run(id,1);
+  await s.open();
+  assert.deepEqual((await s.box.registeredMedia(id)).map(x=>x.infoHash),[hash(1)]);
+  assert.equal(s.lookups,1);
+  assert.deepEqual(s.adds,[hash(1)]);
+});
+
+test('Falha na segunda página mantém o índice completo e suspende a conta',async t=>{
+  const s=fake(t);
+  s.list=Array.from({length:101},(_,i)=>({hash:hash(i+1),id:i+1,download_finished:true,files:[file]}));
+  const request=s.request;
+  let fail=false;
+  s.request=(u,opts)=>fail&&u.searchParams?.get('offset')==='100'
+    ?Response.json({success:false,error:'LIMIT'},{status:429}):request(u,opts);
+  await s.open();
+  await s.run(id,101);
+  const path=join(s.directory,'library.local.json');
+  const saved=readFileSync(path,'utf8');
+  assert.equal(JSON.parse(saved).rows.length,101);
+  fail=true;s.now+=601000;
+  assert.deepEqual(await s.box.registeredMedia(id),[]);
+  assert.equal(s.box.status().state,'paused');
+  assert.equal(readFileSync(path,'utf8'),saved);
+  assert.deepEqual(s.adds,[]);
 });

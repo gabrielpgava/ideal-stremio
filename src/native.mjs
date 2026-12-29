@@ -157,20 +157,21 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     const [,season,number]=id.split(':');
     options={...options,episodes:type==='series',episode:season&&number?'T'+Number(season)+' E'+Number(number):''};
     const report=options.diagnose?{cached:new Set(),warm:cache.get(type+'/'+id)?.until>Date.now()}:null;
-    const registered=type==='series'?torbox?.registeredEpisodes?.(id):null;
+    const registered=torbox?.registeredMedia?.(id);
     let dynamic,searchError;
     try { dynamic=await lookup(type,id,options.mode); }
     catch(err) { searchError=err; dynamic=[]; }
     const recovered=new Set();
     const saved=await registered;
     if(saved?.length){
-      const media=await resolveTitle(request,type,id,shared(id.split(':')[0])).catch(()=>null);
+      const media=dynamic.find(b=>b.streams[0]?._media)?.streams[0]._media??
+          await resolveTitle(request,type,id,shared(id.split(':')[0])).catch(()=>null);
       if(media){
-        const indexed=new Set(dynamic.flatMap(b=>b.streams.map(s=>s.infoHash)));
+        const indexed=new Set([...fixed,...dynamic].flatMap(b=>b.streams.map(s=>s.infoHash)));
         const streams=saved.filter(s=>!indexed.has(s.infoHash)).map(s=>({
           ...s,_checkTitle:media,_original:media.original
         }));
-        for(const s of streams)recovered.add(s.infoHash);
+        for(const s of saved)recovered.add(s.infoHash);
         if(streams.length)fixed.push({label:'TorBox',streams});
       }
     }

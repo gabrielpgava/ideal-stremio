@@ -216,8 +216,9 @@ export function trackStore(directory) {
   if(path) try {map=new Map(JSON.parse(readFileSync(path,'utf8')));} catch {}
   function store(hash,id,report) {
     if(!report.audio.length) return;
-    map.set(key(hash,id),report);
-    while(map.size>500) map.delete(map.keys().next().value);
+    const k=key(hash,id);
+    if(JSON.stringify(map.get(k))===JSON.stringify(report))return;
+    map.set(k,report);
     if(path){
       writeFileSync(path+'.tmp',JSON.stringify([...map]),{mode:0o600});
       renameSync(path+'.tmp',path);
