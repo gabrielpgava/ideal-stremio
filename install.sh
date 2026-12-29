@@ -59,6 +59,11 @@ instalar_ideal() {
     sh "$app/update/update.sh" --auto </dev/null
     return
   fi
+  # Até uma reinstalação pelo comando público deve respeitar a confiança existente.
+  if [ -f "$app/update/verify.mjs" ]; then
+    . "$app/update/runtime.sh"
+    "$node" "$app/update/verify.mjs" "$app/update/updater.json" >/dev/null
+  fi
   if [ "$acao" = install ]; then
     sh deploy/install.sh --native </dev/null
   else

@@ -14,6 +14,7 @@ admin=true
 if "$auto"; then
   . "$app/update/runtime.sh"
   generation=$("$node" "$app/update/verify.mjs" "$app/update/updater.json")
+  echo "Assinatura válida. Geração $generation."
   if cmp -s deploy/updater.json "$app/update/updater.json"; then admin=false; fi
   # Só a geração autenticada pode indicar um novo runtime administrativo.
   if "$admin"; then . ./deploy/runtime.sh; fi
@@ -126,6 +127,8 @@ if "$admin"; then
   cmp "$app/update/install.sh" install.sh
   cmp "$app/update/update.sh" deploy/update.sh
   cmp "$app/update/runtime.sh" deploy/runtime.sh
+  cmp /etc/systemd/system/ideal-update.service deploy/ideal-update.service
+  cmp /etc/systemd/system/ideal-update.timer deploy/ideal-update.timer
 fi
 systemctl restart ideal-stremio
 verificar_servico
