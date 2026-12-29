@@ -10,17 +10,17 @@ export const feature = {
   description:'Depois de salvar um filhote de dragão, Sintel cruza um mundo de gelo e ruínas para reencontrá-lo. Um curta de fantasia da Blender Foundation. Escolha Dublado ou Legendado na lista de reprodução.'
 };
 
-export async function resolveTitle(request,type,id) {
+export async function resolveTitle(request,type,id,share=(_,run)=>run()) {
   const [imdb,season,episode]=id.split(':');
   if (!/^tt[0-9]{5,12}$/.test(imdb)) return null;
   if (type==='series' && (!season || !episode)) return null;
   if (id===feature.id && type==='movie') return {name:feature.name,year:2010,imdb};
-  const [result,{aliases,original}]=await Promise.all([
-    get(request,'https://v3.sg.media-imdb.com/suggestion/t/'+imdb+'.json'),
-    localized(request,imdb).catch(()=>({aliases:[]}))
+  const [entry,translation]=await Promise.all([
+    share('title',async()=>(await get(request,'https://v3.sg.media-imdb.com/suggestion/t/'+imdb+'.json')).d?.find(x=>x.id===imdb)),
+    share('aliases',()=>localized(request,imdb)).catch(()=>({aliases:[]}))
   ]);
-  const entry=result.d?.find(x=>x.id===imdb);
   if (!entry?.l || !Number.isInteger(entry.y) || entry.l.length>185) return null;
+  const aliases=[...translation.aliases],original=translation.original;
   const translations={tt33043892:'Dexter: Ressurreição',tt0111161:'Um Sonho de Liberdade'};
   if(translations[imdb]) aliases.unshift(translations[imdb]);
   const item={name:entry.l,year:entry.y,imdb,aliases,original};
@@ -48,11 +48,32 @@ function openFilm() {
 }
 
 export function nativeResolver(request=fetch,torbox,shelf) {
-  const cache=new Map(), pending=new Map();
+  const cache=new Map(), pending=new Map(), series=new Map();
+  // Cache only shared metadata. Episode matching and TorBox file checks run for each id.
+  function shared(imdb){
+    let group=series.get(imdb);
+    if(!group||group.until<=Date.now()){
+      if(series.size>=8&&!group)series.delete(series.keys().next().value);
+      group={until:Date.now()+600000,rows:new Map()};
+      series.set(imdb,group);
+    }
+    return (key,load)=>{
+      const {rows}=group;
+      if(rows.get(key)?.until>Date.now())return rows.get(key).work;
+      const entry={until:group.until};
+      entry.work=load().then(data=>{
+        if(!data||data.length===0)entry.until=Date.now()+30000;
+        return data;
+      }).catch(err=>{rows.delete(key);throw err;});
+      rows.set(key,entry);
+      return entry.work;
+    };
+  }
   async function fetchBatches(type,id) {
-    const media = await resolveTitle(request,type,id);
+    const share=torbox&&type==='series'?shared(id.split(':')[0]):undefined;
+    const media = await resolveTitle(request,type,id,share);
     if (!media) return [];
-    return indexes(request,media,!!torbox);
+    return indexes(request,media,!!torbox,share);
   }
   function lookup(type,id,mode) {
     const key = type+'/'+id;

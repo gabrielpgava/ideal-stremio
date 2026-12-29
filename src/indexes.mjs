@@ -80,6 +80,8 @@ function candidate(row,media) {
       !Number.isSafeInteger(+row.seeds) || +row.seeds<0 ) return [];
   const match=media.episode?episodeMatch(row.title,media):matches(row.title,media);
   if(!match) return [];
+  if(row.season!=null&&(row.season!==media.season||row.number!==media.number))return [];
+  if(row.files?.length&&!episodeFile(row.files,media.episode?[media.imdb,media.season,media.number].join(':'):media.imdb))return [];
   const item={title:row.title,infoHash:row.hash.toLowerCase(),_sizeBytes:row.size,
     _seeds:Number(row.seeds),behaviorHints:{filename:row.title}};
   if (media.name==='Sintel' && media.year===2010 && !media.episode &&
@@ -119,9 +121,8 @@ const pirate=async(request,m,term)=>{
 };
 const eztv=async(request,m)=>{
   const data=await get(request,'https://eztvx.to/api/get-torrents',{imdb_id:m.imdb.slice(2),limit:100});
-  return (data.torrents??[]).filter(x=>x&&+x.imdb_id===+m.imdb.slice(2)&&
-    +x.season===m.season&&+x.episode===m.number)
-    .map(x=>({title:x.title,neutral:true,hash:x.hash,seeds:x.seeds,size:x.size_bytes}));
+  return (data.torrents??[]).filter(x=>x&&+x.imdb_id===+m.imdb.slice(2))
+    .map(x=>({title:x.title,season:+x.season,number:+x.episode,neutral:true,hash:x.hash,seeds:x.seeds,size:x.size_bytes}));
 };
 const yts=async(request,m)=>{
   const data=await get(request,'https://yts.pw/api/v2/list_movies.json',{query_term:m.imdb});
@@ -165,33 +166,32 @@ async function brazilian(request,m,name) {
   const data=name?await get(request,'https://torrent-indexer.darklyn.org/indexers/torrent-dos-filmes',
     {q:name,imdb:m.imdb,limit:50},'json',1500):
     await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100});
-  const id=m.episode?[m.imdb,m.season,m.number].join(':'):m.imdb;
   return data.results.slice(0,100).flatMap(x=>{
     const imdb=typeof x?.imdb==='string'&&x.imdb.match(/^(?:https:\/\/www\.imdb\.com\/(?:pt\/)?title\/)?(tt\d{5,12})\/?$/)?.[1];
     if(imdb!==m.imdb||(!m.episode&&Number(x.year)!==m.year)||
        typeof x.title!=='string'||x.title.length>470||suspicious(x.title)||
        !Array.isArray(x.audio)||!x.audio.includes('Português')) return [];
-    if(x.files!=null&&(!Array.isArray(x.files)||x.files.length&&
-       !episodeFile(x.files.map(f=>({name:f?.path})),id))) return [];
+    if(x.files!=null&&!Array.isArray(x.files))return [];
     let title=releaseTitle(x.title);
     // O índice acrescenta os idiomas ao título. Só as faixas podem confirmar a dublagem.
     if(/\bdual\b/i.test(title)&&/\bbrazilian\b/i.test(title)&&
        !/\b(?:subs?|subtitles?|legendas?|legendad[oa]s?|pt[. _-]?pt)\b/i.test(title)) title+=' Áudio PT-BR';
-    return [{title,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name}];
+    return [{title,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name,files:x.files?.map(f=>({name:f?.path}))}];
   });
 }
-export async function indexes(request,m,withTorBox=false) {
-  const providers=[['Knaben',()=>knaben(request,m,m.name)],['The Pirate Bay',()=>pirate(request,m)],
-    m.episode?['EZTV',()=>eztv(request,m)]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
+export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
+  const bay=term=>share('bay/'+(term??m.imdb),()=>pirate(request,m,term));
+  const providers=[['Knaben',()=>knaben(request,m,m.name)],['The Pirate Bay',()=>bay()],
+    m.episode?['EZTV',()=>share('eztv',()=>eztv(request,m))]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
   const br=m.aliases?.find(name=>words(name)!==words(m.name));
   if(m.imdb!=='tt1727587') {
     const pt=(br??m.name).replace(/[:!?]/g,'').trim();
     if(withTorBox) providers.push(['Índice brasileiro',async()=>{
-      const rows=await brazilian(request,m);
+      const rows=await share('br',()=>brazilian(request,m));
       if(m.episode||rows.some(row=>candidate(row,m).length))return rows;
       return brazilian(request,m,pt);
     }]);
-    providers.push(['The Pirate Bay BR',()=>pirate(request,m,pt+' Dublado')]);
+    providers.push(['The Pirate Bay BR',()=>bay(pt+' Dublado')]);
     if(m.episode||withTorBox) {
       if(withTorBox) {
         providers.push(['Torrents-CSV',()=>csvSearch(request,m,m.name)],
@@ -200,8 +200,8 @@ export async function indexes(request,m,withTorBox=false) {
         if(br) providers.push(['Torrents-CSV BR',()=>csvSearch(request,m,br)],
           ['BitSearch BR',()=>bitSearch(request,m,br)]);
       }
-      providers.push(['The Pirate Bay PT',()=>pirate(request,m,pt+' Legendado')]);
-      if(br) providers.push(['The Pirate Bay BR',()=>pirate(request,m,m.name.replace(/:/g,'')+' Dublado')]);
+      providers.push(['The Pirate Bay PT',()=>bay(pt+' Legendado')]);
+      if(br) providers.push(['The Pirate Bay BR',()=>bay(m.name.replace(/:/g,'')+' Dublado')]);
     }
   }
   if(br) providers.unshift(['Knaben BR',()=>knaben(request,m,br)]);
