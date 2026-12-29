@@ -2,14 +2,28 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Instalar • Ideal Stremio</title><link rel="stylesheet" href="/style.css">
-<script defer src="/configure.js"></script></head>
+<title>Ideal Stremio • Sala de cinema</title><link rel="icon" href="/ideal.png"><link rel="stylesheet" href="/style.css">
+<script defer src="/configure.js"></script><script defer src="/torbox.js"></script></head>
 <body><main>
-<header><b aria-hidden="true">▶</b> Ideal Stremio</header>
-<h1>Como você quer assistir?</h1>
-<p>Escolha um perfil para instalar. Você pode instalar os dois separadamente na mesma conta.</p>
+<header><div><img src="/ideal.png" alt="" width="38" height="38">Ideal Stremio</div>
+<h1>Cinema em casa</h1><p>O mesmo filme, do jeito que cada um gosta.</p></header>
+<section id="torbox" hidden>
+<div class="heading"><h2>TorBox</h2><strong id="state">Consultando</strong></div>
+<p id="detail" role="status"></p>
+<div id="manage" hidden>
+<label for="secret">Chave da API do TorBox</label>
+<input type="password" id="secret" placeholder="Cole a API key aqui" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256">
+<div class="actions"><button type="button" id="save" class="primary">Salvar e testar</button>
+<button type="button" id="check">Verificar agora</button><button type="button" id="remove">Remover chave</button></div>
+<output id="notice" aria-live="polite"></output>
+<p>A chave fica na VPS. Vale para todos os perfis instalados. Guarde este link de administração só para você.</p>
+</div>
+</section>
+<section>
+<h2>Seu perfil</h2>
+<p>Se já instalou o addon, só precisa trocar o link quando mudar as preferências abaixo.</p>
 <form>
-<fieldset><legend>Áudio</legend>
+<fieldset><legend>Idioma</legend>
 <label><input name="mode" type="radio" value="todos" checked> Dublados e legendados</label>
 <label><input name="mode" type="radio" value="dub"> Só dublados</label>
 <label><input name="mode" type="radio" value="leg"> Só legendados</label>
@@ -17,9 +31,11 @@
 <label class="row">Resolução máxima
 <select name="max"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select></label>
 <label class="row"><input name="dual" type="checkbox" checked> Incluir versões com áudio duplo</label>
-<p>A indicação de idioma vem da fonte. Opções P2P dependem do suporte do player. Em versões com áudio duplo, pode ser preciso escolher a faixa no player.</p>
+<p>Em cada grupo, o que está em cache no TorBox aparece primeiro. Depois vêm a resolução e o número de seeds. O idioma é informado pela fonte. Se houver duas faixas, escolha a desejada no player.</p>
 </form>
-<div class="actions"><a id="open">Instalar no Stremio</a><button type="button" id="copy">Copiar link</button></div>
+<div class="actions"><a id="open" class="primary">Instalar no Stremio</a><button type="button" id="copy">Copiar link</button></div>
 <label class="url">Link privado do manifesto<input type="text" id="link" readonly spellcheck="false"></label>
 <output id="status" aria-live="polite"></output>
+</section>
+<footer>Ideal Stremio · 0.3.0</footer>
 </main></body></html>

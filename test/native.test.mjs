@@ -26,7 +26,7 @@ test('A fonte nativa funciona sem manifestos de terceiros',async t=>{
   const {streams}=await (await fetch(base+'stream/movie/'+feature.id+'.json')).json();
   assert.ok(streams.some(s=>s.name.includes('Dublado')));
   assert.ok(streams.some(s=>s.name.includes('Legendado') && s.subtitles?.[0].lang==='por'));
-  assert.deepEqual(visited,['api.knaben.org']);
+  assert.deepEqual(visited,['api.knaben.org','apibay.org','yts.pw','nyaa.si']);
   assert.equal((await fetch(base.replace(key,'other')+'manifest.json')).status,404);
 });
 
@@ -46,6 +46,7 @@ test('Busca própria consulta apenas metadados e índice direto e reusa resultad
   const resolve=nativeResolver(async u=>{
     calls.push(u.hostname);
     if (u.hostname==='v3.sg.media-imdb.com') return Response.json({d:[{id:'tt1000000',l:'Jardim Azul',y:2015}]});
+    if(u.hostname!=='api.knaben.org') throw Error('Indisponível');
     assert.equal(u.searchParams.get('q'),'Jardim Azul S02E03');
     const hit=(title,hash,seeders=7)=>({title:'Jardim.Azul.S02E03.'+title,hash:hash.repeat(40),seeders,bytes:100000000});
     return Response.json({hits:[hit('PT-BR.720p','a'),hit('Legendado.1080p','b'),hit('Dublado','c',0),
@@ -54,7 +55,7 @@ test('Busca própria consulta apenas metadados e índice direto e reusa resultad
   const result=await resolve('series','tt1000000:2:3',prefs);
   assert.equal(result.length,2);
   assert.equal((await resolve('series','tt1000000:2:3',{...prefs,mode:'leg'})).length,1);
-  assert.deepEqual(calls,['v3.sg.media-imdb.com','api.knaben.org']);
+  assert.deepEqual(calls,['v3.sg.media-imdb.com','query.wikidata.org','api.knaben.org','apibay.org','eztvx.to','nyaa.si']);
 });
 
 test('A opção de teste obedece ao teto de resolução',async ()=>{
@@ -71,4 +72,33 @@ test('O registro aberto conhecido de Sintel recebe a legenda do estúdio',async 
   const result=await resolve('movie',feature.id,prefs);
   assert.ok(result.find(s=>s.infoHash)?.subtitles?.[0]?.url.endsWith('sintel_pt.srt'));
   assert.equal((await resolve('movie',feature.id,{...prefs,mode:'dub'})).some(s=>s.infoHash),false);
+});
+
+test('Título brasileiro, duplicatas, seeds e episódio de três índices diretos',async()=>{
+  const resolve=nativeResolver(async u=>{
+    switch(u.hostname) {
+      case 'v3.sg.media-imdb.com': return Response.json({d:[{id:'tt1000000',l:'Blue Garden',y:2015}]});
+      case 'query.wikidata.org':return Response.json({results:{bindings:[{name:{value:'Jardim Azul','xml:lang':'pt-br'}}]}});
+      case 'api.knaben.org':return Response.json({hits:u.searchParams.get('q').startsWith('Jardim')?
+        [{title:'Jardim Azul S01E01 Dublado 720p',hash:'a'.repeat(40),seeders:80}]:[]});
+      case 'apibay.org':return Response.json(['a','b','f'].map((c,i)=>({name:'Jardim Azul S01E01 Dublado '+(i===0?720:1080)+'p',
+        info_hash:c.repeat(40),category:'205',imdb:i===2?'tt1234567':'tt1000000',seeders:'8'})));
+      case 'eztvx.to':return Response.json({torrents:[1,2].map(n=>({title:'Blue Garden S01E01 PT-BR 1080p',imdb_id:1000000,season:1,episode:n,hash:String(n).repeat(40),seeds:10}))});
+      case 'nyaa.si':return new Response('<rss><item><title>[Test] Blue Garden S01E01 720p Legendado</title><nyaa:seeders>4</nyaa:seeders><nyaa:infoHash>'+'d'.repeat(40)+'</nyaa:infoHash></item></rss>');
+    }
+  });
+  const result=await resolve('series','tt1000000:1:1',prefs);
+  assert.deepEqual(result.map(x=>x.infoHash[0]),['1','b','a','d']);
+  assert.match(result[2].description,/80 seeds/);
+  assert.match(result[3].name,/Legendado/);
+});
+
+test('YTS exige ID e idioma específico, com legenda do estúdio só para Sintel',async()=>{
+  const resolve=nativeResolver(async u=>{
+    if(u.hostname!=='yts.pw') throw Error();
+    return Response.json({status:'ok',data:{movies:[{imdb_code:feature.id,year:2010,
+      torrents:[{hash:'4'.repeat(40),seeds:9,quality:'1080p'}]}]}});
+  });
+  const result=await resolve('movie',feature.id,prefs);
+  assert.ok(result.some(x=>x.infoHash && x.subtitles[0].lang==='por'&&x.title.includes('YTS')));
 });

@@ -1,4 +1,4 @@
-- [ ] Consolidar índices, restrições de idioma e ordem dos grupos.
-- [ ] Adicionar credencial privada, verificação de conta, cache e reprodução sob demanda.
-- [ ] Atualizar identidade, descrições, interface e procedimento de instalação.
-- [ ] Verificar com testes locais e validar a atualização sem credenciais reais.
+-[x][[x]][x]Consolidar[x]índices,[x]restrições[x]de[x]idioma[x]e[x]ordem[x]dos[x]grupos.
+-[x][[x]][x]Adicionar[x]credencial[x]privada,[x]verificação[x]de[x]conta,[x]cache[x]e[x]reprodução[x]sob[x]demanda.
+-[x][[x]][x]Atualizar[x]identidade,[x]descrições,[x]interface[x]e[x]procedimento[x]de[x]instalação.
+-[x][[x]][x]Verificar[x]com[x]testes[x]locais[x]e[x]validar[x]a[x]atualização[x]sem[x]credenciais[x]reais.

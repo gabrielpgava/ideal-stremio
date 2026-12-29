@@ -1,0 +1,115 @@
+import {classify} from './filter.mjs';
+
+export const sintelPT={id:'sintel-pt',lang:'por',url:'https://durian.blender.org/wp-content/content/subtitles/sintel_pt.srt'};
+const words = s => String(s).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
+  .replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+
+export async function body(response,limit=1600000) {
+  if (!response.body) throw Error('Sem resposta');
+  const chunks=[];
+  let length=0;
+  for await (const chunk of response.body) {
+    if ((length+=chunk.byteLength)>limit) throw Error('Resposta excede o limite');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+export async function get(request,base,params={},format='json') {
+  const url=new URL(base);
+  url.search=new URLSearchParams(params).toString();
+  const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(2800),
+    headers:{accept:format==='rss'?'application/rss+xml, application/xml':'application/json',
+      'user-agent':'IdealStremio/0.3 (https://github.com/gabrielpgava/ideal-stremio)'}});
+  if (!r.ok) throw Error('Fonte indisponível');
+  const raw=await body(r);
+  return format==='rss'?raw:JSON.parse(raw);
+}
+
+export async function localized(request,id) {
+  if(!/^tt\d{5,12}$/.test(id)) return [];
+  const data=await get(request,'https://query.wikidata.org/sparql',{format:'json',
+    query:'SELECT ?name WHERE { ?item wdt:P345 "'+id+'" ; rdfs:label ?name . FILTER(LANG(?name) IN ("pt-br","pt")) } LIMIT 2'});
+  return data.results.bindings.sort((a,b)=>b.name['xml:lang'].length-a.name['xml:lang'].length)
+    .map(x=>x.name.value).filter(s=>typeof s==='string' && s.length<=185);
+}
+
+// Match the whole movie title and year or a single, unambiguous episode.
+export function matches(title,media) {
+  const text=words(title);
+  if (/\b(?:trailer|sample|bonus|collection|pack|complete|completa|soundtrack|ost|camrip|hdcam|telesync|xxx|temporada)\b/.test(text)) return false;
+  return [media.name,...(media.aliases??[])].some(name=>{
+    const prefix=words(name);
+    if (!prefix || !text.startsWith(prefix+' ')) return false;
+    const rest=text.slice(prefix.length+1);
+    if (!media.episode) return rest.startsWith(media.year+' ') && !/\bs\d+(?:e\d+)?\b/.test(rest);
+    const suffix=rest.replace(new RegExp('^'+media.year+' '),'');
+    return suffix.startsWith(media.episode.toLowerCase()+' ') &&
+      !/^(?:\d{1,3}\b)|\b(?:e\d+|s\d+e\d+)\b/.test(suffix.slice(media.episode.length).trim());
+  });
+}
+
+function candidate(row,media) {
+  if (!row || typeof row.title!=='string' || row.title.length>500 ||
+      !/^[a-f0-9]{40}$/i.test(row.hash) || /^0+$/.test(row.hash) ||
+      !Number.isSafeInteger(+row.seeds) || +row.seeds<0 || !matches(row.title,media)) return [];
+  const item={title:row.title,infoHash:row.hash.toLowerCase(),_sizeBytes:row.size,
+    _seeds:Number(row.seeds),behaviorHints:{filename:row.title}};
+  if (media.name==='Sintel' && media.year===2010 && !media.episode &&
+      (row.studio || /^sintel\s+\(2010\)\s+720p\s+brrip\s+x264\s*-yts$/i.test(row.title))) {
+    item.title+=' • Legendado';
+    item.subtitles=[sintelPT];
+  }
+  const info=classify(item);
+  if (info.kind==='unknown') return [];
+  if (info.kind==='leg' && !/\blegendad[oa]s?\b|\bpt[. _-]?br\b|\bleg\b/i.test(item.title)) return [];
+  return [item];
+}
+
+const knaben=async(request,media,name)=>{
+  const data=await get(request,'https://api.knaben.org/v2/search',{q:name+' '+(media.episode??media.year),
+    c:media.episode?'2000000':'3000000',o:'seeders',s:'100'});
+  return data.hits.filter(x=>x&&!x.unsafe&&!x.xxx).map(x=>({title:x.title,hash:x.hash,seeds:x.seeders,size:x.bytes}));
+};
+const pirate=async(request,m)=>{
+  const list=await get(request,'https://apibay.org/q.php',{q:m.imdb,cat:200});
+  return list.filter(x=>x&&x.imdb===m.imdb&&/^2\d\d$/.test(x.category))
+    .map(x=>({title:x.name,hash:x.info_hash,seeds:x.seeders,size:x.size}));
+};
+const eztv=async(request,m)=>{
+  const data=await get(request,'https://eztvx.to/api/get-torrents',{imdb_id:m.imdb.slice(2),limit:100});
+  return (data.torrents??[]).filter(x=>x&&+x.imdb_id===+m.imdb.slice(2)&&
+    +x.season===m.season&&+x.episode===m.number)
+    .map(x=>({title:x.title,hash:x.hash,seeds:x.seeds,size:x.size_bytes}));
+};
+const yts=async(request,m)=>{
+  const data=await get(request,'https://yts.pw/api/v2/list_movies.json',{query_term:m.imdb});
+  if (data.status!=='ok') throw Error('Resultado inválido');
+  return (data.data.movies??[]).filter(x=>x?.imdb_code===m.imdb&&+x.year===m.year)
+    .flatMap(x=>(x.torrents??[]).map(t=>{
+      // A Portuguese or multi-audio label by itself does not establish Brazilian audio.
+      const lang=String(t.language??x.language??'');
+      const tag=/^(?:pt[-_]?br|brazilian portuguese)$/i.test(lang)?' PT-BR':'';
+      return {title:m.name+' '+m.year+' '+t.quality+tag,hash:t.hash,
+        seeds:t.seeds,size:t.size_bytes,studio:m.imdb==='tt1727587'};
+    }));
+};
+const nyaa=async(request,m)=>{
+  const xml=await get(request,'https://nyaa.si/',{page:'rss',c:'1_0',q:m.name+' '+(m.episode??m.year)},'rss');
+  if(!/<rss\b/.test(xml)) throw Error('RSS inválido');
+  return xml.split('<item>').slice(1,101).map(item=>({
+    title:item.match(/<title>([^<]{1,500})<\/title>/)?.[1]?.replace(/^\[[^\]]+\]\s*/,'').replaceAll('&amp;','&'),
+    seeds:item.match(/<nyaa:seeders>(\d+)</)?.[1],hash:item.match(/<nyaa:infoHash>(\w+)</)?.[1]
+  }));
+};
+export async function indexes(request,m) {
+  const providers=[['Knaben',()=>knaben(request,m,m.name)],['The Pirate Bay',()=>pirate(request,m)],
+    m.episode?['EZTV',()=>eztv(request,m)]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
+  const br=m.aliases?.find(name=>words(name)!==words(m.name));
+  if(br) providers.unshift(['Knaben BR',()=>knaben(request,m,br)]);
+  const results=await Promise.allSettled(providers.map(async ([label,run])=>({
+    label,streams:(await run()).slice(0,150).flatMap(row=>candidate(row,m))
+  })));
+  const ok=results.filter(x=>x.status==='fulfilled').map(x=>x.value);
+  if(!ok.length) throw Error('Nenhum índice respondeu');
+  return ok;
+}

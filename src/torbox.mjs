@@ -1,0 +1,187 @@
+import {randomBytes} from 'node:crypto';
+import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {body} from './indexes.mjs';
+
+const minute=60000;
+const miss=Symbol('item');
+const idOK=n=>Number.isSafeInteger(n)&&n>=0;
+const validKey=s=>typeof s==='string'&&/^[\w.~-]{16,256}$/.test(s);
+const emptyHash='0'.repeat(40);
+
+function video(files,id) {
+  const [,season,episode]=id.split(':');
+  const candidates=(files??[]).filter(f=>{
+    const name=String(f.short_name??f.name).split('/').pop();
+    if(!idOK(f.id)||!/\.(?:mkv|mp4|avi|m4v|webm|mov|ts)$/i.test(name)||
+       /(?:^|[ ._-])(?:sample|trailer|extras?|bonus)(?:[ ._-]|$)/i.test(name)) return false;
+    const tags=[...name.matchAll(/s(\d+)e(\d+)|(\d+)x(\d+)/ig)];
+    if(!season) return !tags.length;
+    if(!tags.length) return files.length===1;
+    return tags.length===1&&+(tags[0][1]??tags[0][3])===+season&&+(tags[0][2]??tags[0][4])===+episode;
+  });
+  if (candidates.length!==1) throw miss;
+  return candidates[0].id;
+}
+
+// The only state shared across requests is private to this installation.
+// An old request cannot reactivate a replaced or suspended account.
+export function torBox({request=fetch,directory,clock=Date.now}={}) {
+  const path=directory&&join(directory,'torbox.local.json');
+  const tickets=new Map(), pending=new Map();
+  let state,probe,revision=0;
+  if(path) {
+    try {
+      const saved=JSON.parse(readFileSync(path,'utf8'));
+      if(validKey(saved.key)) state=saved;
+    } catch(e) {if(e.code!=='ENOENT') throw e;}
+  }
+  let verifiedUntil=0;
+  function persist(value) {
+    if(!path) return;
+    if(!value) return rmSync(path,{force:true});
+    const tmp=path+'.'+randomBytes(6).toString('hex');
+    writeFileSync(tmp,JSON.stringify(value),{mode:0o600,flag:'wx'});
+    renameSync(tmp,path);
+  }
+  function status(){
+    if(!state) return {state:'off'};
+    return {state:state.reason?'paused':verifiedUntil>clock()?'ready':'pending',
+      reason:state.reason, retryAt:state.retryAt};
+  }
+  function pause(reason,delay,after=0) {
+    revision++;
+    tickets.clear();
+    verifiedUntil=0;
+    state={key:state.key,reason,retryAt:Math.max(clock()+delay,after),after};
+    try {persist(state);} catch { /* Stay suspended in memory even on a full disk. */ }
+  }
+  function guard(rev) { if(!state||rev!==revision) throw miss; }
+  async function api(rev,route,params={},form) {
+    guard(rev);
+    const url=new URL('https://api.torbox.app/v1/api/'+route);
+    const headers={accept:'application/json'};
+    if(route==='torrents/requestdl') params.token=state.key;
+    else headers.authorization='Bearer '+state.key;
+    url.search=new URLSearchParams(params).toString();
+    let r,payload;
+    try {
+      r=await request(url,{headers,method:form?'POST':'GET',body:form,redirect:'error',
+        signal:AbortSignal.timeout(form?7000:3200)});
+      payload=JSON.parse(await body(r,2500000));
+    } catch { /* handle network errors and non-JSON status responses alike */ }
+    guard(rev);
+    if(r?.ok && payload?.success===true && !payload.error) return payload.data;
+    const code=String(payload?.error??'');
+    const status=r?.status;
+    if(status===401||/TOKEN|UNAUTHORIZED/.test(code)) pause('key',30*minute);
+    else if(status===429||/LIMIT|QUOTA|BANDWIDTH/.test(code)) {
+      const header=r?.headers.get('retry-after');
+      const until=header?(/^\d+$/.test(header)?clock()+Number(header)*1000:Date.parse(header)):0;
+      pause('limit',10*minute,Number.isFinite(until)?until:0);
+    } else if([402,403].includes(status)||/PLAN|SUBSCRIPTION|UPGRADE|PREMIUM|EXPIRED/.test(code)) pause('plan',30*minute);
+    else if(code==='DUPLICATE_ITEM' && route==='torrents/createtorrent') return {duplicate:true};
+    else if(!['DOWNLOAD_NOT_CACHED','ITEM_NOT_FOUND','DOWNLOAD_TOO_LARGE','INVALID_MAGNET'].includes(code))
+      pause('api',2*minute);
+    throw miss;
+  }
+  async function query(rev,hashes) {
+    const data=await api(rev,'torrents/checkcached',{hash:hashes.join(','),format:'list',list_files:'false'});
+    guard(rev);
+    if(!data||typeof data!=='object') {pause('api',2*minute);throw miss;}
+    const found=Array.isArray(data)?data.map(x=>typeof x==='string'?x:x?.hash):Object.keys(data).filter(h=>data[h]);
+    return new Set(found.map(h=>String(h).toLowerCase()).filter(h=>hashes.includes(h)));
+  }
+  async function verify(force=false) {
+    if(!state) return false;
+    if(probe) return probe;
+    if(state.after>clock() || (!force&&state.retryAt>clock())) return false;
+    if(!force && verifiedUntil>clock()) return true;
+    const rev=revision;
+    probe=(async()=>{
+      try {
+        const user=await api(rev,'user/me');
+        guard(rev);
+        const expiry=user?.premium_expires_at;
+        const end=expiry?Date.parse(expiry):Infinity;
+        if(![1,2,3].includes(Number(user?.plan)) || !(end>clock()) || user?.is_banned) {
+          pause('plan',30*minute); return false;
+        }
+        // An expired cooldown never restores service by itself. Check both APIs first.
+        await query(rev,[emptyHash]);
+        guard(rev);
+        if(state.reason) {
+          persist({key:state.key});
+          state={key:state.key};
+        }
+        verifiedUntil=Math.min(clock()+5*minute,end);
+        return true;
+      } catch {return false;}
+    })();
+    const active=probe;
+    try {return await active;} finally {if(probe===active) probe=null;}
+  }
+  async function configure(action,key) {
+    if(action==='save'||action==='remove') {
+      if(action==='save'&&!validKey(key)) throw Error('Chave inválida');
+      const next=action==='save'?{key}:undefined;
+      if(!state || state.key!==next?.key) {
+        persist(next);
+        revision++; probe=null; state=next; verifiedUntil=0; tickets.clear(); pending.clear();
+      }
+    } else if(action!=='check') throw Error('Ação inválida');
+    if(state) await verify(true);
+    return status();
+  }
+  async function cached(hashes) {
+    const ids=[...new Set(hashes)].filter(h=>/^[0-9a-f]{40}$/.test(h)).sort().slice(0,80);
+    if(!ids.length||!await verify()) return new Set();
+    const k=revision+':'+ids.join(',');
+    if(!pending.has(k)) {
+      if(pending.size>=4) return new Set();
+      pending.set(k,query(revision,ids).catch(()=>new Set()).finally(()=>pending.delete(k)));
+    }
+    const result=await pending.get(k);
+    return verifiedUntil>clock()?result:new Set();
+  }
+  function ticket(hash,id,origin) {
+    const ref=randomBytes(24).toString('hex');
+    if(tickets.size>=1024) tickets.delete(tickets.keys().next().value);
+    tickets.set(ref,{hash,id,until:clock()+2*60*minute});
+    return origin+'/play/'+ref;
+  }
+  async function resolve(entry,rev) {
+    const {hash,id}=entry;
+    const form=new FormData();
+    for(const [k,v] of Object.entries({magnet:'magnet:?xt=urn:btih:'+hash,
+      add_only_if_cached:'true',seed:'3',allow_zip:'false',details:'true'})) form.set(k,v);
+    const add=await api(rev,'torrents/createtorrent',{},form);
+    let torrent=add?.details;
+    if(add?.duplicate) {
+      const list=await api(rev,'torrents/mylist',{bypass_cache:true});
+      torrent=Array.isArray(list)&&list.find(x=>x.hash?.toLowerCase()===hash);
+    }
+    const tid=add?.torrent_id??torrent?.id;
+    if(!idOK(tid)||!tid) throw miss;
+    if(!torrent?.files) torrent=await api(rev,'torrents/myitem',{id:tid,bypass_cache:true,files:true});
+    if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false) throw miss;
+    const file=video(torrent.files,id);
+    const target=await api(rev,'torrents/requestdl',{torrent_id:tid,file_id:file,redirect:false});
+    guard(rev);
+    const cdn=new URL(target);
+    if(cdn.protocol!=='https:'||cdn.username||cdn.password||cdn.port||
+       !/(^|\.)(torbox\.app|torboxcdn\.com|torboxcdn\.net)$/i.test(cdn.hostname)||
+       cdn.hostname==='api.torbox.app'||decodeURIComponent(cdn.href).includes(state.key)) throw miss;
+    return cdn.href;
+  }
+  async function play(ref) {
+    const entry=tickets.get(ref);
+    if(!entry||entry.until<=clock()||!await verify()||tickets.get(ref)!==entry) return null;
+    if(entry.fresh>clock()) return entry.url;
+    if(!entry.work) entry.work=resolve(entry,revision).then(url=>{
+      entry.fresh=clock()+5*minute; entry.url=url; return url;
+    }).catch(()=>null).finally(()=>{delete entry.work;});
+    return entry.work;
+  }
+  return {configure,status,cached,ticket,play};
+}

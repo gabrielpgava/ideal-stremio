@@ -14,6 +14,9 @@ if ss -ltnH 'sport = :7000' | grep -q .; then echo 'Porta 7000 ocupada.' >&2; ex
 /usr/bin/node -e 'if (parseInt(process.versions.node)<20) process.exit(1)'
 /usr/bin/node --test --test-concurrency=1
 install -d -m 0700 "$config"
+if [ ! -e "$config/owner" ]; then
+  (umask 077 && node -p "require('node:crypto').randomBytes(20).toString('hex')" > "$config/owner")
+fi
 if [ ! -e "$config/config.local.json" ]; then
   (cd "$config" && /usr/bin/node "$base/scripts/setup.mjs" "$@")
 fi

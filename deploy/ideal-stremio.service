@@ -6,6 +6,10 @@ Wants=network-online.target
 [Service]
 Type=simple
 DynamicUser=yes
+StateDirectory=ideal-stremio
+StateDirectoryMode=0700
+UMask=0077
+LoadCredential=owner:/etc/ideal-stremio/owner
 WorkingDirectory=/opt/ideal-stremio
 LoadCredential=settings:/etc/ideal-stremio/config.local.json
 Environment=CONFIG_PATH=%d/settings
