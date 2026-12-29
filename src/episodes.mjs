@@ -31,22 +31,37 @@ export function episodeMatch(title,m) {
 // Treat the list as untrusted. Never fall back to the largest file in a pack.
 export function suspicious(value) {
   const text=String(value??'').normalize('NFKC');
-  return /[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]|%[0-9a-f]{2}|(?:^|[\\/])\.\.(?:[\\/]|$)|\.\s*(?:exe|scr|com|dll|bat|cmd|pif|js|jse|hta|msi|msix|msp|vbs|vbe|ps1|wsf|wsh|reg|lnk|url|app|dmg|pkg|iso|img|zip|rar|7z|jar|apk|sh|desktop|html?|cpl|chm|torrent|m3u8?)(?:[^\p{L}\p{N}]|$)/iu.test(text);
+  return /[\p{Cf}\p{Cc}]|(?:^|[\\/])\.(?:[\\/]|$)|[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]|%[0-9a-f]{2}|(?:^|[\\/])\.\.(?:[\\/]|$)|\.\s*(?:exe|gz|bz2|xz|zst|tar|cab|vhdx?|bin|deb|rpm|py|pl|rb|php|vb|scf|webloc|command|psm1|svg|scr|com|dll|bat|cmd|pif|js|jse|hta|msi|msix|msp|vbs|vbe|ps1|wsf|wsh|reg|lnk|url|app|dmg|pkg|iso|img|zip|rar|7z|jar|apk|sh|desktop|html?|cpl|chm|torrent|m3u8?)(?:[^\p{L}\p{N}]|$)/iu.test(text);
 }
-export function episodeFile(files,id,strict=false) {
-  if(!Array.isArray(files)||!files.length||files.some(f=>!f||[f.name,f.short_name,f.filename,f.path].some(suspicious)))return null;
+export function filename(f) {
+  return (f.short_name??f.name??f.filename??'').split(/[\\/]/).pop();
+}
+const video=/\.(mkv|mp4|m4v|webm)$/i;
+function safe(f) {
+  if(!f) return false;
+  const names=[f.name,f.short_name,f.filename].filter(x=>x!=null);
+  if(!names.length||[...names,f.path??'folder'].some(x=>typeof x!=='string'||!x.trim()||
+    x!==x.trim()||suspicious(x)||/^(?:[\\/]|[a-z]:)|[. ]([\\/]|$)/i.test(x)))return false;
+  const base=filename(f);
+  if(names.some(x=>x.split(/[\\/]/).pop()!==base))return false;
+  if(f.path&&/\.[a-z0-9]{2,5}$/i.test(f.path)&&f.path.split(/[\\/]/).pop()!==base)return false;
+  if(f.size!=null&&(!Number.isSafeInteger(+f.size)||+f.size<=0))return false;
+  if(!video.test(base))return /\.(?:srt|vtt|ass|ssa|sub|idx|nfo|txt|jpg|jpeg|png|sfv)$/i.test(base);
+  if(video.test(base.slice(0,base.lastIndexOf('.'))))return false;
+  return [f.mimetype,f.mime_type,f.mime,f.type].every(x=>x==null||
+    /^(?:video|video\/(?:mp4|x-m4v|x-matroska|webm)|application\/octet-stream)$/i.test(x));
+}
+export function episodeFile(files,id) {
+  if(!Array.isArray(files)||!files.length||files.some(f=>!safe(f)))return null;
+  const ids=files.map(f=>f.id).filter(x=>x!=null);
+  if(new Set(ids).size!==ids.length)return null;
   const [,season,number]=id.split(':');
-  const all=(files??[]).filter(f=>{
-    const name=String(f.short_name??f.name??f.filename??'').split('/').pop();
-    return /\.(?:mkv|mp4|m4v|webm)$/i.test(name)&&
-      !/(?:^|[ ._-])(?:sample|trailer|extras?|bonus)(?:[ ._-]|$)/i.test(name);
-  });
-  const items=all.filter(f=>{
-    const name=String(f.short_name??f.name??f.filename).split('/').pop();
+  const items=files.filter(f=>{
+    const name=filename(f);
+    if(!video.test(name)||[f.name,f.path,name].some(x=>/(?:^|[^\p{L}\d])(?:sample|trailer|extras?|bonus|amostra)(?:[^\p{L}\d]|$)/iu.test(x)))return false;
     const tag=episodeId(name);
-    if(!season) return !tag;
-    if(tag) return tag.season===+season&&tag.number===+number;
-    return !strict&&all.length===1&&!/(?:[st]\d+e\d+|\d+x\d+|\bep?\s*\d+)/i.test(name);
+    if(!season)return !tag&&!/\b(?:[st]\d+[\s._-]*e|[0-9]+x)\d/i.test(name);
+    return tag?.season===+season&&tag.number===+number;
   });
   return items.length===1?items[0]:null;
 }

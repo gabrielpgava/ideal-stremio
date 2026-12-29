@@ -98,7 +98,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     })}));
     if(torbox.annotate) batches=torbox.annotate(batches,id);
     return selectStreams(batches,{...options,cached:new Set(files.keys()),
-      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict)})
+      playback:(hash,strict)=>torbox.ticket(hash,id,options.origin,strict,files.get(hash))})
       .filter(s=>!s.infoHash&&!s.externalUrl);
   };
 }

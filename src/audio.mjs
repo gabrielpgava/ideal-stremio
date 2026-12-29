@@ -30,29 +30,51 @@ function* ebml(b,start=0,end=b.length){
     const t=vint(b,start,true),len=t&&vint(b,t[1]);
     if(!len||len[1]>end) return;
     const next=len[1]+len[0];
-    yield [t[0],len[1],Math.min(next,end),next<=end];
+    if(!Number.isSafeInteger(next))throw Error('invalid video');
+    yield [t[0],len[1],Math.min(next,end),next<=end,next];
     start=next;
   }
 }
-function mkv(b) {
+function mkv(b,total) {
+  const header=[...ebml(b)][0];
+  if(!header?.[3])throw Error('invalid video');
+  const doc=[...ebml(b,header[1],header[2])].find(x=>x[0]===0x4282);
+  if(!doc?.[3]||!['matroska','webm'].includes(b.toString('latin1',doc[1],doc[2])))throw Error('invalid video');
+  let scale=1000000,duration;
   const result={format:'MKV',video:false,audio:[],subtitles:[]};
-  for(const [root,a,z] of ebml(b)) if(root===0x18538067)
-    for(const [tag,j,k,complete] of ebml(b,a,z)) if(tag===0x1654ae6b&&complete){
-      for(const [entry,s,e] of ebml(b,j,k)) if(entry===0xae){
+  for(const [root,a,z,,end] of ebml(b)) if(root===0x18538067&&end===total)
+    for(const [tag,j,k,complete] of ebml(b,a,z)) {
+      if(tag===0x1549a966&&complete)for(const [key,p,q,ok] of ebml(b,j,k)){
+        if(!ok)throw Error('invalid video');
+        if(key===0x2ad7b1&&q>p&&q-p<=6)scale=b.readUIntBE(p,q-p);
+        if(key===0x4489)duration=q-p===4?b.readFloatBE(p):q-p===8?b.readDoubleBE(p):NaN;
+      }
+      if(tag!==0x1654ae6b||!complete)continue;
+      for(const [entry,s,e,full] of ebml(b,j,k)) if(entry===0xae){
+        if(!full)throw Error("invalid video");
         let type,language,ietf,name,codec,video;
-        for(const [key,p,q] of ebml(b,s,e)) {
+        for(const [key,p,q,ok] of ebml(b,s,e)) { if(!ok||p===q)throw Error("invalid video");
           if(key===0x83) type=b[p];
           if(key===0x86) codec=b.toString('utf8',p,q);
-          if(key===0xe0&&q>p) video=true;
+          if(key===0xe0){
+            const dimensions=new Map();
+            for(const [field,start,end,done] of ebml(b,p,q)){
+              if(!done)throw Error('invalid video');
+              if([0xb0,0xba].includes(field)&&end>start&&end-start<=4)
+                dimensions.set(field,b.readUIntBE(start,end-start));
+            }
+            video=[0xb0,0xba].every(x=>dimensions.get(x)>0&&dimensions.get(x)<=16384);
+          }
           if(key===0x22b59c) language=b.toString('utf8',p,q);
           if(key===0x22b59d) ietf=b.toString('utf8',p,q);
           if(key===0x536e) name=b.toString('utf8',p,q);
         }
-        if(type===1&&video&&codec?.startsWith('V_'))result.video=true;
+        if(type===1&&video&&/^V_(?:AV1|VP[89]|MPEG4\/ISO\/(?:AVC|ASP)|MPEGH\/ISO\/HEVC|MPEG2)$/.test(codec))result.video=true;
         if(type===2||type===17) result[type===2?'audio':'subtitles'].push(lang(ietf||language,name));
       }
-      return result;
     }
+  result.duration=duration*scale/1e9;
+  if(!(result.duration>0&&result.duration<=86400))throw Error('invalid video');
   return result;
 }
 function* atoms(b,start=0,end=b.length) {
@@ -60,7 +82,8 @@ function* atoms(b,start=0,end=b.length) {
     let n=b.readUInt32BE(start),skip=8;
     if(n===1){if(start+16>end) return;n=Number(b.readBigUInt64BE(start+8));skip=16;}
     if(!Number.isSafeInteger(n)||n<skip) return;
-    yield [b.toString('ascii',start+4,start+8),start+skip,start+n];
+    if(start+n>end&&end!==b.length)throw Error('invalid video');
+    yield [b.toString('latin1',start+4,start+8),start+skip,start+n];
     start+=n;
   }
 }
@@ -70,24 +93,40 @@ function mp4(b) {
     if(tag!=='moov'||z>b.length) continue;
     for(const [t,j,k] of atoms(b,a,z)) if(t==='trak')
       for(const [m,s,e] of atoms(b,j,k)) if(m==='mdia') {
-        let kind,language;
+        let kind,language,codec,duration;
         for(const [key,p,q] of atoms(b,s,e)) {
+          if(q>e||e>k||k>z)throw Error('invalid video');
+          if(key==='minf')for(const [box,l,r] of atoms(b,p,q))if(box==='stbl'&&r<=q)
+            for(const [atom,x,y] of atoms(b,l,r))if(atom==='stsd'&&y<=r&&y-x>=94&&b.readUInt32BE(x+4)>0)
+              for(const [format,h,end] of atoms(b,x+8,y))if(end<=y&&end-h>=78&&b.readUInt16BE(h+24)&&b.readUInt16BE(h+26))codec=format;
           if(key==='hdlr'&&q>=p+12) kind=b.toString('ascii',p+8,p+12);
           if(key==='elng') language=b.toString('utf8',p+4,q).replace(/\0/g,'');
-          if(key==='mdhd'&&!language) {
+          if(key==='mdhd'&&b[p]<=1) {
+            const scale=p+(b[p]?20:12);
+            if(scale+(b[p]?12:8)>q)throw Error('invalid video');
+            duration=(b[p]?Number(b.readBigUInt64BE(scale+4)):b.readUInt32BE(scale+4))/b.readUInt32BE(scale);
             const off=p+(b[p]===1?32:20);
-            if(off+2<=q) {
+            if(!language&&off+2<=q) {
               const num=b.readUInt16BE(off);
               language=String.fromCharCode(...[10,5,0].map(n=>96+((num>>n)&31)));
             }
           }
         }
-        if(kind==='vide') result.video=true;
+        if(kind==='vide'&&duration>0&&duration<=86400&&/^(avc[13]|hvc1|hev1|av01|vp09|mp4v|dvhe|dvh1)$/.test(codec)){
+          result.video=true;
+          result.duration=duration;
+        }
         if(kind==='soun')result.audio.push(lang(language));
         if(['text','subt','sbtl','clcp'].includes(kind))result.subtitles.push(lang(language));
       }
   }
   return result;
+}
+
+export function validResponse(r) {
+  return !r.redirected&&!r.headers.has('location')&&
+    /^(identity)?$/i.test(r.headers.get('content-encoding')??'')&&
+    !/html|executable|javascript|zip|json/i.test(r.headers.get('content-type')??'');
 }
 
 export async function probeTracks(request,url) {
@@ -97,7 +136,9 @@ export async function probeTracks(request,url) {
     const r=await request(url,{redirect:'error',headers:{Range:'bytes='+start+'-'+end,'Accept-Encoding':'identity'},
       signal:AbortSignal.timeout(9000)});
     const match=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get('content-range'));
-    if(r.status!==206||!match||+match[1]!==start||+match[2]>end||+match[3]<=cap*2||
+    if(r.status!==206||!match||!validResponse(r)||!Number.isSafeInteger(+match[3])||
+       +match[2]>=+match[3]||+match[2]<start||
+       (r.headers.has('content-length')&&+r.headers.get('content-length')!==+match[2]-start+1)||+match[1]!==start||+match[2]>end||+match[3]<=cap*2||
        (total&&total!==+match[3])||Number(r.headers.get('content-length'))>cap){
       await r.body?.cancel();throw Error('range');
     }
@@ -114,10 +155,13 @@ export async function probeTracks(request,url) {
   }
   const b=await range(0);
   let result;
-  if(b.length>=4&&b.readUInt32BE(0)===0x1a45dfa3) result=mkv(b);
-  else if(b.toString('ascii',4,8)==='ftyp'){
+  if(b.length>=4&&b.readUInt32BE(0)===0x1a45dfa3) result=mkv(b,total);
+  else if(b.toString('latin1',4,8)==='ftyp'){
+    const boxes=[...atoms(b)];
+    if(!boxes.length||boxes[0][2]<16||boxes[0][2]>b.length||
+       !boxes.some(([tag,p,q])=>tag==='mdat'&&q>p&&q<=total))throw Error('invalid video');
     result=mp4(b);
-    if(!result.audio.length) {
+    if(!result.video) {
       const offset=[...atoms(b)].find(([tag])=>tag==='mdat')?.[2];
       if(offset>=cap&&offset<total) result=mp4(await range(offset));
     }

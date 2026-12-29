@@ -1,3 +1,4 @@
+import {mkv} from '../fixtures/video.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {episodeFile} from '../src/episodes.mjs';
@@ -6,10 +7,7 @@ import {selectStreams} from '../src/filter.mjs';
 import {markers,withChapters} from '../src/segments.mjs';
 
 test('O leitor limita a faixa e distingue trilha de áudio de legenda',async()=>{
-  const one=(hex,bytes)=>Buffer.concat([Buffer.from(hex,'hex'),Buffer.from([128+bytes.length]),bytes]);
-  const track=(type,language)=>one('ae',Buffer.concat([one('83',Buffer.from([type])),one('22b59d',Buffer.from(language))]));
-  const data=Buffer.concat([one('1a45dfa3',Buffer.alloc(0)),one('18538067',
-    one('1654ae6b',Buffer.concat([one('ae',Buffer.concat([one('83',Buffer.from([1])),one('86',Buffer.from('V_AV1')),one('e0',Buffer.from([1]))])),track(2,'en'),track(17,'pt-BR')])) )]);
+  const data=mkv();
   const result=await probeTracks(async(_,options)=>{
     assert.equal(options.headers.Range,'bytes=0-262143');
     return new Response(data,{status:206,headers:{'content-range':'bytes 0-'+(data.length-1)+'/1000000'}});
@@ -48,4 +46,27 @@ test('Bloqueia executáveis, atalhos, controles bidi e pacotes contaminados',asy
     await assert.rejects(probeTracks(async()=>new Response(data,{status:206,
       headers:{'content-range':'bytes 0-'+(data.length-1)+'/1000000'}})),/invalid video/);
   }
+});
+
+test('Recusa nomes divergentes, pacote contaminado e episódio sem prova',()=>{
+  for(const file of [{name:'a.mkv',short_name:'b.mkv'},{name:'a.mp4',path:'b.mkv'},
+    {name:'a.mp4',mime_type:'text/html'},{name:'a.tar.gz'},{name:'a.\u2060exe.mp4'},
+    {name:'a.mkv',path:'../dir'},{name:'a.mp4.mkv'}])
+    assert.equal(episodeFile([file],'tt1234567'),null);
+  assert.equal(episodeFile([{name:'movie.mkv'}],'tt1234567:2:3'),null);
+  assert.equal(episodeFile([{name:'movie.mkv'},{name:'x.py'}],'tt1234567'),null);
+});
+
+test('Exige dimensões, duração e codec válidos no MKV e rejeita HTML',async()=>{
+  const data=mkv();
+  for(const from of ['V_AV1','matroska','47700000','b08140']){
+    const b=Buffer.from(data);
+    const i=b.indexOf(Buffer.from(from,from.startsWith('V')||from.startsWith('m')?'ascii':'hex'));
+    assert.ok(i>0);
+    b.fill(0,i,i+3);
+    await assert.rejects(probeTracks(async()=>new Response(b,{status:206,
+      headers:{'content-range':'bytes 0-'+(b.length-1)+'/1000000'}})));
+  }
+  await assert.rejects(probeTracks(async()=>new Response(data,{status:206,headers:{
+    'content-type':'text/html','content-range':'bytes 0-'+(data.length-1)+'/1000000'}})));
 });

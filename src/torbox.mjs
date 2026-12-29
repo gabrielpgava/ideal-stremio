@@ -1,4 +1,4 @@
-import {probeTracks,trackStore} from './audio.mjs';
+import {probeTracks,trackStore,validResponse} from './audio.mjs';
 import {randomBytes} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
@@ -10,11 +10,11 @@ const idOK=n=>Number.isSafeInteger(n)&&n>=0;
 const validKey=s=>typeof s==='string'&&/^[\w.~-]{16,256}$/.test(s);
 const emptyHash='0'.repeat(40);
 
-import {episodeFile} from './episodes.mjs';
+import {episodeFile,filename} from './episodes.mjs';
 function video(files,id,strict) {
   const file=episodeFile(files,id,strict);
   if(!file||!idOK(file.id)) throw miss;
-  return file.id;
+  return file;
 }
 
 // The only state shared across requests is private to this installation.
@@ -68,15 +68,16 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(r?.ok && payload?.success===true && !payload.error) return payload.data;
     const code=String(payload?.error??'');
     const status=r?.status;
-    if(status===401||/TOKEN|UNAUTHORIZED/.test(code)) pause('key',30*minute);
+    const header=r?.headers.get('retry-after');
+    const until=header?(/^\d+$/.test(header)?clock()+Number(header)*1000:Date.parse(header)):0;
+    const after=Number.isFinite(until)?until:0;
+    if(status===401||/TOKEN|UNAUTHORIZED/.test(code)) pause('key',30*minute,after);
     else if(status===429||/LIMIT|QUOTA|BANDWIDTH/.test(code)) {
-      const header=r?.headers.get('retry-after');
-      const until=header?(/^\d+$/.test(header)?clock()+Number(header)*1000:Date.parse(header)):0;
-      pause('limit',10*minute,Number.isFinite(until)?until:0);
-    } else if([402,403].includes(status)||/PLAN|SUBSCRIPTION|UPGRADE|PREMIUM|EXPIRED/.test(code)) pause('plan',30*minute);
+      pause('limit',10*minute,after);
+    } else if([402,403].includes(status)||/PLAN|SUBSCRIPTION|UPGRADE|PREMIUM|EXPIRED/.test(code)) pause('plan',30*minute,after);
     else if(code==='DUPLICATE_ITEM' && route==='torrents/createtorrent') return {duplicate:true};
     else if(!['DOWNLOAD_NOT_CACHED','ITEM_NOT_FOUND','DOWNLOAD_TOO_LARGE','INVALID_MAGNET'].includes(code))
-      pause('api',2*minute);
+      pause('api',2*minute,after);
     throw miss;
   }
   async function query(rev,hashes,withFiles=false) {
@@ -154,10 +155,10 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     } catch {return new Map();}
     return found;
   }
-  function ticket(hash,id,origin,strict=false) {
+  function ticket(hash,id,origin,strict=false,expected) {
     const ref=randomBytes(24).toString('hex');
     if(tickets.size>=1024) tickets.delete(tickets.keys().next().value);
-    tickets.set(ref,{hash,id,strict,until:clock()+2*60*minute});
+    tickets.set(ref,{hash,id,strict,expected,until:clock()+2*60*minute});
     return origin+'/play/'+ref;
   }
   async function resolve(entry,rev) {
@@ -178,9 +179,14 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(!torrent?.files) torrent=await api(rev,'torrents/myitem',{id:tid,bypass_cache:true,files:true});
     if(!torrent||torrent.hash?.toLowerCase()!==hash||torrent.download_finished===false) throw miss;
     const file=video(torrent.files,id,entry.strict);
-    entry.ext=String(torrent.files.find(x=>x.id===file)?.name??'').split('.').pop().toLowerCase();
+    const expected=entry.expected;
+    if(expected&&(filename(file)!==filename(expected)||
+      (expected.size!=null&&+expected.size!==+file.size)||
+      (expected.id!=null&&expected.id!==file.id)))throw miss;
+    entry.expected=file;
+    entry.ext=filename(file).split('.').pop().toLowerCase();
     entry.stage='link';
-    const target=await api(rev,'torrents/requestdl',{torrent_id:tid,file_id:file,redirect:false});
+    const target=await api(rev,'torrents/requestdl',{torrent_id:tid,file_id:file.id,redirect:false});
     guard(rev);
     entry.stage='cdn';
     const cdn=new URL(target);
@@ -190,7 +196,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     entry.stage='metadados';
     const report=await probeTracks(request,cdn.href);
     guard(rev);
-    if(!report.video||(['mkv','webm'].includes(entry.ext)&&report.format!=='MKV')||
+    if(!report.video||(file.size!=null&&+file.size!==report.total)||(['mkv','webm'].includes(entry.ext)&&report.format!=='MKV')||
        (['mp4','m4v'].includes(entry.ext)&&report.format!=='MP4')) throw Error('invalid video');
     entry.report=report;
     tracks.store(hash,id,report);
@@ -235,16 +241,28 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       'Content-Disposition':'inline; filename="ideal.'+(format==='MKV'?'mkv':'mp4')+'"',
       'Accept-Ranges':'bytes','Content-Length':String(total)};
     if(method==='HEAD')return {status:200,headers};
-    const start=range?range.slice(6).split('-')[0]:'0';
-    const r=await request(target,{redirect:'error',signal,headers:{range:range||'bytes=0-','accept-encoding':'identity'}});
+    const [first,last]=(range??'bytes=0-').slice(6).split('-');
+    const start=first===''?Math.max(0,total-Number(last)):Number(first);
+    const end=first===''||!last?total-1:Math.min(total-1,Number(last));
+    if(start>end||signal?.aborted)return null;
+    const r=await request(target,{redirect:'error',signal,headers:{range:'bytes='+start+'-'+end,'accept-encoding':'identity'}});
     const match=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get('content-range'));
-    if(r.status!==206||!match||+match[3]!==total||(start!==''&&+match[1]!==+start)||
-       +match[2]>=total||+match[2]<+match[1]||!r.body||(!range&&+match[2]!==total-1)) {
+    if(r.status!==206||!match||+match[3]!==total||+match[1]!==start||+match[2]!==end||
+       (r.headers.has('content-length')&&Number(r.headers.get('content-length'))!==end-start+1)||
+       !validResponse(r)||!r.body||tickets.get(ref)!==entry||entry.until<=clock()) {
       await r.body?.cancel();return null;
     }
     headers['Content-Length']=String(+match[2]-+match[1]+1);
     if(range) headers['Content-Range']=match[0];
-    return {status:range?206:200,headers,body:r.body};
+    let left=end-start+1;
+    const body=r.body.pipeThrough(new TransformStream({
+      transform(chunk,controller){
+        if((left-=chunk.byteLength)<0)throw Error('range');
+        controller.enqueue(chunk);
+      },
+      flush(){if(left)throw Error('range');}
+    }));
+    return {status:range?206:200,headers,body};
   }
   return {configure,status,cached,inspect,ticket,play,episode,scan,media,annotate:tracks.annotate};
 }

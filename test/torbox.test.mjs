@@ -1,3 +1,4 @@
+import {mkv} from '../fixtures/video.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
@@ -15,7 +16,7 @@ function setup(t) {
   t.after(()=>rmSync(directory,{recursive:true,force:true}));
   const c={directory,now:Date.now(),calls:[],plan:1,clock:()=>c.now,request:async (u,opts)=>{
     if(typeof u==='string'&&u.startsWith('https://demo.tb-cdn.cx/')) {
-      const data=Buffer.from('1a45dfa38018538067951654ae6b90ae8e8381018685565f415631e08101','hex');
+      const data=mkv();
       const video=Buffer.concat([data,Buffer.alloc(262144-data.length)]);
       const chunk=opts.headers.range?video.subarray(0,4):video;
       return new Response(chunk,{status:206,headers:{'content-range':'bytes 0-'+(chunk.length-1)+'/1000000'}});
@@ -151,4 +152,20 @@ test('Uma perda de cache afeta só o item, seleção de episódio é exata e lim
   const count=c.calls.length;
   await c.box.cached([hash]);
   assert.equal(c.calls.length,count);
+});
+
+test('Ticket rejeita troca de arquivo, fim incorreto, sufixo incorreto e expiração',async t=>{
+  const c=setup(t);
+  await c.box.configure('save',key);
+  const ticket=name=>c.box.ticket(hash,'tt1234567','https://example.test',false,{name}).split('/').pop();
+  const ref=ticket('film.mkv');
+  assert.equal((await c.box.media(ref,null,'HEAD')).status,200);
+  for(const range of ['bytes=0-2','bytes=-4','bytes=4-2','bytes=0-3,6-9'])
+    assert.equal(await c.box.media(ref,range,'GET'),null);
+  const count=c.calls.length;
+  c.now+=7200000;
+  assert.equal(await c.box.play(ref),null);
+  assert.equal(c.calls.length,count);
+  assert.equal(await c.box.play(ticket('other.mkv')),null);
+  assert.equal(c.calls.filter(x=>x==='requestdl').length,1);
 });
