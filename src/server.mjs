@@ -152,8 +152,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
         if(!file) return send(503,{error:'Não foi possível validar o vídeo.'});
         res.writeHead(file.status,file.headers);
         if(!file.body)return res.end();
-        const episode=file.firstRequest&&box.episode(play[1])?.match(/^(tt\d+:\d+:)(\d{1,5})$/);
-        if(episode)void getStreams.warm([episode[1]+(+episode[2]+1)],2);
+        if(file.firstRequest)void getStreams.prepareSeries(box.episode(play[1]),true);
         try {await pipeline(file.body,res);} catch {res.destroy();}
         return;
       }

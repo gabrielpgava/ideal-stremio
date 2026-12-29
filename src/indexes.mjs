@@ -27,9 +27,15 @@ export async function get(request,base,params={},format='json',timeout=2800) {
   const url=new URL(base);
   if(cooldowns.get(request)?.get(url.origin)>Date.now())throw Error('Fonte em pausa');
   url.search=new URLSearchParams(params).toString();
-  const r=await request(url,{redirect:'error',signal:AbortSignal.timeout(timeout),
+  const lookup=format==='tvmaze-id';
+  const r=await request(url,{redirect:lookup?'manual':'error',signal:AbortSignal.timeout(timeout),
     headers:{accept:format==='rss'?'application/rss+xml, application/xml':format==='html'?'text/html':'application/json',
       'user-agent':'IdealStremio/0.4 (https://github.com/gabrielpgava/ideal-stremio)'}});
+  if(lookup&&(r.ok||r.status===301)){
+    await r.body?.cancel();
+    if(r.status!==301)return;
+    return r.headers.get('location')?.match(/^https:\/\/api\.tvmaze\.com\/shows\/([1-9]\d{0,8})$/)?.[1];
+  }
   if (!r.ok) {
     if(r.status===429){
       const value=r.headers.get('retry-after');
@@ -43,6 +49,24 @@ export async function get(request,base,params={},format='json',timeout=2800) {
   }
   const raw=await body(r);
   return format==='json'?JSON.parse(raw):raw;
+}
+
+// TVmaze (CC BY-SA) supplies the episode order only. Never follow a supplied URL.
+export async function airedEpisodes(request,imdb) {
+  if(!/^tt\d{5,12}$/.test(imdb))return [];
+  const base='https://api.tvmaze.com';
+  const id=await get(request,base+'/lookup/shows',{imdb},'tvmaze-id');
+  if(!/^[1-9]\d{0,8}$/.test(id))return [];
+  const show=await get(request,base+'/shows/'+id,{embed:'episodes'});
+  if(show.id!==Number(id)||show.externals?.imdb!==imdb||!Array.isArray(show._embedded?.episodes))return [];
+  const ids=new Set();
+  for(const ep of show._embedded.episodes){
+    if(ep?.type!=='regular'||!Number.isInteger(ep.season)||ep.season<1||ep.season>999||
+       !Number.isInteger(ep.number)||ep.number<1||ep.number>9999||
+       typeof ep.airstamp!=='string'||!(Date.parse(ep.airstamp)<=Date.now()))continue;
+    ids.add([imdb,ep.season,ep.number].join(':'));
+  }
+  return [...ids];
 }
 
 export async function localized(request,id) {

@@ -1,6 +1,6 @@
 // Native provider: keep all discovery independent of other Stremio addons.
 import { classify,selectStreams } from './filter.mjs';
-import {get,localized,indexes,sintelPT,matches} from './indexes.mjs';
+import {get,localized,indexes,sintelPT,matches,airedEpisodes} from './indexes.mjs';
 import {episodeMatch,filename} from './episodes.mjs';
 export {matches} from './indexes.mjs';
 
@@ -106,25 +106,46 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     return previous&&mode&&!cached.empty.has(mode)?previous:pending.get(key);
   }
   const queue=[];
-  let warming=false;
+  let warming=false,timer,nextBackground=0;
   async function warm(ids,priority) {
-    if(torbox?.status().state!=='ready')return;
+    if(torbox?.status().state!=='ready'){queue.length=0;return;}
     for(const id of ids){
       const type=id.includes(':')?'series':'movie';
-      if(id===feature.id||cache.get(type+'/'+id)?.until>Date.now())continue;
+      if(id===feature.id||pending.has(type+'/'+id)||cache.get(type+'/'+id)?.until>Date.now())continue;
       const queued=queue.find(x=>x.id===id);
       if(queued)queued.priority=Math.max(priority,queued.priority);
       else queue.push({type,id,priority});
     }
-    queue.sort((a,b)=>b.priority-a.priority).splice(8);
+    queue.sort((a,b)=>b.priority-a.priority).splice(32);
     if(warming)return;
+    clearTimeout(timer);
     warming=true;
     try {
-      while(queue.length&&pending.size<4&&torbox.status().state==='ready'){
+      while(queue.length){
+        if(torbox.status().state!=='ready'){queue.length=0;break;}
+        const delay=queue[0].priority<0?nextBackground-Date.now():0;
+        if(pending.size>=3||delay>0){
+          timer=setTimeout(()=>warm([],0),Math.max(500,delay)).unref();
+          break;
+        }
         const {type,id}=queue.shift();
+        if(pending.has(type+'/'+id)||cache.get(type+'/'+id)?.until>Date.now())continue;
+        if(type==='series')nextBackground=Date.now()+5000;
         try {await lookup(type,id);} catch { /* A ficha pode tentar de novo. */ }
       }
     } finally {warming=false;}
+  }
+  async function prepareSeries(id,onPlay=false){
+    if(!/^tt\d{5,12}:[1-9]\d{0,2}:[1-9]\d{0,3}$/.test(id)||torbox?.status?.().state!=='ready')return;
+    const [imdb,season,number]=id.split(':');
+    const ids=await shared(imdb)('episodes',()=>airedEpisodes(request,imdb).catch(()=>[]));
+    if(!ids.length&&onPlay&&+number<9999)return warm([[imdb,season,+number+1].join(':')],2);
+    const pos=ids.indexOf(id);
+    if(pos<0||torbox.status().state!=='ready')return;
+    // Keep the full calendar, but pace expensive searches around the current episode.
+    const next=ids.slice(pos+1);
+    if(next.length)void warm([next[0]],2);
+    void warm([...next.slice(1),...ids.slice(0,pos).reverse()].slice(0,24),-1);
   }
   async function resolve(type,id,options){
     const fixed = type==='movie' && id===feature.id ? openFilm() : [];
@@ -144,6 +165,7 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     const hashes=inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
       Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash);
     const files=await torbox.inspect([...new Set(hashes)],id);
+    if(options.analyze&&type==='series')void prepareSeries(id);
     batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
       if(!s.infoHash)return [s];
       const f=files.get(s.infoHash);
@@ -185,5 +207,6 @@ export function nativeResolver(request=fetch,torbox,shelf) {
     return result;
   }
   resolve.warm=warm;
+  resolve.prepareSeries=prepareSeries;
   return resolve;
 }
