@@ -24,8 +24,8 @@ test('Uma pista de idioma nunca é tratada como faixa verificada',async()=>{
   const get=lookup();
   const [card]=await get('series',id,prefs);
   assert.match(card.name,/Inglês provável/);
-  assert.match(card.description,/T2 E3 · 1,00 GB · 8 fontes/);
-  assert.doesNotMatch(card.description,/seed|Knaben|P2P|Dual|Faixas/);
+  assert.equal(card.description,'T2 E3 · 1,00 GB');
+  assert.doesNotMatch(card.description,/fonte|seed|Knaben|P2P|Dual|Faixas/);
   assert.ok(!card.title&&!card.infoHash&&!card.behaviorHints.bingeGroup);
   for(const mode of ['leg','dub'])assert.deepEqual(await get('series',id,{...prefs,mode}),[]);
   langs=['ja','en'];

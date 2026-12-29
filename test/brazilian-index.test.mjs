@@ -76,6 +76,13 @@ test('Filme exige ano e título corretos mesmo com o código IMDb exato',async()
   assert.deepEqual(s.ids,[hash]);
   assert.equal(list.length,1);
   assert.match(list[0].name,/Dublado \(provável\)/);
+  s.store.store(hash,imdb,{audio:['en','pt-BR'],subtitles:['pt']});
+  for(const mode of ['dub','leg']){
+    const result=await s.resolve('movie',imdb,{...prefs,mode});
+    assert.equal(result.length,1);
+    assert.match(result[0].name,mode==='leg'?/Legendado/:/Dublado/);
+    assert.doesNotMatch(result[0].description,/fonte|provável/);
+  }
 });
 
 test('O áudio duplo exige o título no arquivo e só entra em Dublado após a leitura da faixa',async()=>{
@@ -103,4 +110,31 @@ test('O áudio duplo exige o título no arquivo e só entra em Dublado após a l
   const list=await both.resolve('series',id,prefs);
   assert.deepEqual(list.map(x=>x.name.split('\n')[0]),['Ideal • Dublado (provável)','Ideal • Inglês']);
   assert.deepEqual(both.tickets,[[hash,id],[alt,id]]);
+});
+
+test('O mesmo episódio oferece as duas escolhas sem duplicar o arquivo em cada addon',async()=>{
+  const s=setup([row,row]);
+  const get=mode=>s.resolve('series',id,{...prefs,mode});
+  s.store.store(hash,id,{audio:['pt-BR','en-us'],subtitles:['pt-BR']});
+  const [dub,leg]=await Promise.all([get('dub'),get('leg')]);
+  assert.equal(dub.length,1);
+  assert.equal(leg.length,1);
+  assert.deepEqual(s.tickets,[[hash,id],[hash,id]]);
+  assert.equal(s.calls.length,1);
+  assert.equal(dub[0].description,'T2 E3 · 1,00 GB\nSelecione o áudio em português do Brasil');
+  assert.equal(leg[0].description,'T2 E3 · 1,00 GB\nSelecione inglês e legenda em português');
+  for(const [mode,list,name] of [['dub',dub,'Dublado'],['leg',leg,'Legendado']]){
+    assert.equal(list[0].name,'Ideal • '+name+'\n1080p • TorBox');
+    assert.equal(list[0].behaviorHints.bingeGroup,'ideal-'+mode+'-1080-dual-torbox');
+    for(const change of [{allowDual:false},{ceiling:720}])
+      assert.deepEqual(await s.resolve('series',id,{...prefs,mode,...change}),[]);
+  }
+  assert.equal((await get('todos')).length,1);
+  for(const [other,subtitles] of [['en',[]],['en',['es']],['und',['pt']],['pt-PT',['pt']],['it',['pt-BR']]]){
+    s.store.store(hash,id,{audio:['pt-BR',other],subtitles});
+    assert.deepEqual(await get('leg'),[]);
+    assert.equal((await get('dub')).length,1);
+  }
+  s.files=[file,{name:'aviso.url'}];
+  for(const mode of ['dub','leg'])assert.deepEqual(await get(mode),[]);
 });

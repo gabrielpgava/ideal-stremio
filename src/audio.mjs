@@ -188,11 +188,12 @@ export function trackStore(directory) {
     return batches.map(b=>({...b,streams:b.streams.map(s=>{
       const report=s.infoHash&&map.get(key(s.infoHash,id));
       if(!report) return s;
-      const pt=report.audio.find(x=>x==='pt-BR')||report.audio.find(x=>x==='pt'||x==='pt-PT');
       const sub=report.subtitles.some(x=>x==='pt-BR'||x==='pt');
-      const foreign=report.audio.some(x=>x!=='und'&&!x.startsWith('pt')&&(!s._original||x.split('-')[0]===s._original));
-      const kind=pt==='pt-BR'?'dub':sub&&foreign?'leg':'unknown';
-      return {...s,_audio:report,_verified:kind,_unverified:kind==='unknown'};
+      const foreign=new Set(report.audio.map(x=>x.split('-')[0])
+        .filter(x=>!['pt','und','mul','zxx'].includes(x)&&(!s._original||s._original===x)));
+      const [subtitleAudio]=sub&&foreign.size===1?foreign:[];
+      const kind=report.audio.includes('pt-BR')?'dub':subtitleAudio?'leg':'unknown';
+      return {...s,_audio:report,_subtitleAudio:subtitleAudio,_verified:kind,_unverified:kind==='unknown'};
     })}));
   }
   return {store,annotate,read:(h,id)=>map.get(key(h,id))};

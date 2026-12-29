@@ -17,3 +17,12 @@ O Ideal SHALL apresentar o idioma em português e separar informações das faix
 #### Scenario: Dublagem confirmada ao lado de opções originais
 - **WHEN** a lista começa com uma edição dublada verificada e há várias opções em inglês
 - **THEN** destacar a edição dublada uma vez e manter as opções em inglês sem destaque
+
+#### Scenario: Filtros independentes
+- **WHEN** os dois addons são instalados no mesmo perfil
+- **THEN** oferecer um catálogo por addon e uma opção de filtro por idioma nas fichas, usando o mesmo serviço
+
+#### Scenario: Duas formas de assistir
+- **WHEN** uma edição em cache tem áudio brasileiro, áudio original identificado e legenda em português
+- **THEN** oferecê-la uma vez por addon com instrução de áudio específica, sem contagem de compartilhamentos, respeitando a resolução e o filtro de áudio duplo
+- **AND** omitir a opção legendada se faltar a legenda ou se a faixa estrangeira divergir do idioma original conhecido

@@ -49,7 +49,7 @@ function probableAudio(s) {
   return languageName(code??(s._unverified?s._original:null));
 }
 
-function audioCard(s,kind,dual) {
+function audioCard(s,kind,dual,mode) {
   const tracks=s._audio;
   const audio=[...new Set((tracks?.audio??[]).map(languageName).filter(Boolean))];
   const subtitle=tracks?.subtitles.some(x=>x==='pt'||x==='pt-BR');
@@ -65,6 +65,10 @@ function audioCard(s,kind,dual) {
     if(!hint)rank=0;
     text=hint?hint[0].toUpperCase()+hint.slice(1)+' provável':'Confira o áudio';
   }
+  if(mode==='dub'&&s._verified==='dub'&&dual)
+    return {text,details:['Selecione o áudio em português do Brasil'],rank};
+  if(mode==='leg'&&tracks&&s._subtitleAudio)
+    return {text,details:['Selecione '+languageName(s._subtitleAudio)+' e legenda em português'],rank};
   if(audio.length>1) {
     const pair=audio.slice(0,2).join(' e ');
     details.push(pair[0].toUpperCase()+pair.slice(1)+(audio.length>2?' e mais':''));
@@ -85,6 +89,10 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
       const info = classify(s);
       if (s._audio && s._verified) {
         info.kind=s._verified;
+        if(mode==='leg'&&s._subtitleAudio&&cached.has(s.infoHash)) {
+          if(!languageName(s._subtitleAudio))continue;
+          info.kind='leg';
+        }
         info.dual=new Set(s._audio.audio).size>1;
       }
       if(info.kind==='unknown' && !((episodes||s._audio) && s._unverified)) continue;
@@ -110,7 +118,7 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     const group = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
       (kind!=='unknown'||!results.length||cached.has(x.s.infoHash)&&x.s._audio?.audio.includes(x.s._original)) &&
       x.height <= ceiling && (allowDual || !x.dual))
-      .map(x=>({...x,card:audioCard(x.s,kind,x.dual)}))
+      .map(x=>({...x,card:audioCard(x.s,kind,x.dual,mode)}))
       .sort((a,b)=>b.card.rank-a.card.rank || b.height-a.height ||
         Number(!!b.s._checkTitle)-Number(!!a.s._checkTitle) || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
     const fast=group.filter(x=>x.s.infoHash && cached.has(x.s.infoHash)).slice(0,maxPerGroup);
@@ -120,10 +128,10 @@ export function selectStreams(batches, { mode, ceiling, allowDual=true, maxPerGr
     ]) {
       const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Vídeo';
       const size = Number(s.behaviorHints?.videoSize ?? s._sizeBytes);
-      const suggested=accelerated&&!results.length&&(fast.length>1||s._verified==='dub');
+      const suggested=accelerated&&!results.length&&(fast.length>1||(mode==='todos'&&s._verified==='dub'));
       const info = [suggested?'Sugestão':'',episode,
         size>0&&Number.isFinite(size)?(size/1073741824).toFixed(2).replace('.',',')+' GB':'',
-        seeds>=0?seeds+(seeds===1?' fonte':' fontes'):'',
+        !accelerated&&seeds>=0?seeds+(seeds===1?' fonte':' fontes'):'',
         accelerated?'':label,s.externalUrl?'Abrir no navegador':''].filter(Boolean).join(' · ');
       const description = [info,card.details.join(' · ')].filter(Boolean).join('\n');
       const item = {name: 'Ideal • ' + card.text + '\n' + quality, description};

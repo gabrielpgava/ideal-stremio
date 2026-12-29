@@ -188,3 +188,16 @@ test('O destino oficial permite a sondagem e recusa imitações antes da conexã
   assert.equal((await head())?.status,200);
   assert.equal(c.cdnRequests,1);
 });
+
+test('Os dois addons compartilham apenas a consulta simultânea e validam cada arquivo',async t=>{
+  const c=setup(t);
+  await c.box.configure('save',key);
+  c.calls.length=0;
+  const [movie,episode]=await Promise.all([c.box.inspect([hash],'tt1000000'),c.box.inspect([hash],'tt1000000:2:3')]);
+  assert.equal(movie.get(hash).name,'film.mkv');
+  assert.equal(episode.size,0);
+  assert.deepEqual(c.calls,['checkcached']);
+  c.fail='checkcached';
+  assert.equal((await c.box.inspect([hash],'tt1000000')).size,0);
+  assert.equal(c.box.status().state,'paused');
+});

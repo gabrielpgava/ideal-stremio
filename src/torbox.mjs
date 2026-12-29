@@ -140,15 +140,21 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     if(state) await verify(true);
     return status();
   }
+  async function sharedQuery(ids,withFiles) {
+    const rev=revision;
+    const k=rev+':'+withFiles+':'+ids.join(',');
+    if(!pending.has(k)) {
+      if(pending.size>=4) throw miss;
+      pending.set(k,query(rev,ids,withFiles).finally(()=>pending.delete(k)));
+    }
+    const result=await pending.get(k);
+    guard(rev);
+    return result;
+  }
   async function cached(hashes) {
     const ids=[...new Set(hashes)].filter(h=>/^[0-9a-f]{40}$/.test(h)).sort().slice(0,80);
     if(!ids.length||!await verify()) return new Set();
-    const k=revision+':'+ids.join(',');
-    if(!pending.has(k)) {
-      if(pending.size>=4) return new Set();
-      pending.set(k,query(revision,ids).catch(()=>new Set()).finally(()=>pending.delete(k)));
-    }
-    const result=await pending.get(k);
+    const result=await sharedQuery(ids,false).catch(()=>new Set());
     return verifiedUntil>clock()?result:new Set();
   }
   async function inspect(hashes,id,strict=false) {
@@ -156,7 +162,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const ids=[...new Set(hashes)].slice(0,24);
     if(!ids.length||!await verify()) return found;
     try {
-      for(const item of await query(revision,ids,true)){
+      for(const item of await sharedQuery(ids,true)){
         const file=episodeFile(item.files,id,strict);
         if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
       }
