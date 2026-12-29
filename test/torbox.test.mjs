@@ -14,8 +14,11 @@ const ok=data=>Response.json({success:true,error:null,data});
 function setup(t) {
   const directory=mkdtempSync(join(tmpdir(),'ideal-test-'));
   t.after(()=>rmSync(directory,{recursive:true,force:true}));
-  const c={directory,now:Date.now(),calls:[],plan:1,clock:()=>c.now,request:async (u,opts)=>{
-    if(typeof u==='string'&&u.startsWith('https://demo.tb-cdn.cx/')) {
+  const c={directory,cdnRequests:0,now:Date.now(),calls:[],plan:1,clock:()=>c.now,request:async (u,opts)=>{
+    if(typeof u==='string') {
+      c.cdnRequests++;
+      assert.equal(opts.redirect,'error');
+      assert.equal(u,c.target??'https://demo.tb-cdn.cx/'+key+'/file.mkv');
       const data=mkv();
       const video=Buffer.concat([data,Buffer.alloc(262144-data.length)]);
       const chunk=opts.headers.range?video.subarray(0,4):video;
@@ -41,7 +44,7 @@ function setup(t) {
       assert.equal(u.searchParams.get('torrent_id'),'42');
       assert.equal(u.searchParams.get('file_id'),String(c.file??0));
       assert.equal(opts.redirect,'error');
-      return ok('https://demo.tb-cdn.cx/'+key+'/file.mkv');
+      return ok(c.target??'https://demo.tb-cdn.cx/'+key+'/file.mkv');
     }
     throw Error('Método inesperado');
   }};
@@ -168,4 +171,20 @@ test('Ticket rejeita troca de arquivo, fim incorreto, sufixo incorreto e expira�
   assert.equal(c.calls.length,count);
   assert.equal(await c.box.play(ticket('other.mkv')),null);
   assert.equal(c.calls.filter(x=>x==='requestdl').length,1);
+});
+
+test('O destino oficial permite a sondagem e recusa imitações antes da conexão',async t=>{
+  const c=setup(t);
+  await c.box.configure('save',key);
+  const head=()=>c.box.media(c.box.ticket(hash,'tt1234567','https://example.test').split('/').pop(),null,'HEAD');
+  for(const host of ['http://demo.tb-cdn.earth','https://demo.tb-cdn.earth.example.org',
+    'https://faketb-cdn.earth','https://demo.tb-cdn.earth:8888','https://api.torbox.app',
+    'https://user@demo.tb-cdn.earth','https://demo.tb-cdn.invalid']){
+    c.target=host+'/film.mkv';
+    assert.equal(await head(),null);
+  }
+  assert.equal(c.cdnRequests,0);
+  c.target='https://demo.tb-cdn.earth/film.mkv';
+  assert.equal((await head())?.status,200);
+  assert.equal(c.cdnRequests,1);
 });

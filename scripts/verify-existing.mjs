@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {episodeFile,episodeId} from '../src/episodes.mjs';
 import {probeTracks} from '../src/audio.mjs';
+import {mediaHost} from '../src/torbox.mjs';
 const [series,season,number]=process.argv.slice(2);
 if(!/^[a-z0-9 ]{3,70}$/i.test(series)||!Number(season)||!Number(number))process.exit(1);
 async function run(){
@@ -29,8 +30,7 @@ async function run(){
     const f=episodeFile(item.files,'series:'+season+':'+number);
     if(!f){console.log(size,'refused',/\.exe$/i.test(name)?'exe':'unknown');continue;}
     const target=new URL(await call('requestdl',{token,torrent_id:item.id,file_id:f.id,redirect:false}));
-    if(target.protocol!=='https:'||target.port||target.username||target.password||
-       !/(^|\.)(tb-cdn\.cx|torbox\.app|torboxcdn\.com|torboxcdn\.net)$/.test(target.hostname)) continue;
+    if(!mediaHost(target))continue;
     const data=await probeTracks(fetch,target).catch(()=>null);
     console.log(size,data?.format??'unreadable',data?.bytes??0,'audio',data?.audio.join(','),'subs',data?.subtitles.join(',').slice(0,55));
   }

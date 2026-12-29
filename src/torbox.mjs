@@ -10,6 +10,14 @@ const idOK=n=>Number.isSafeInteger(n)&&n>=0;
 const validKey=s=>typeof s==='string'&&/^[\w.~-]{16,256}$/.test(s);
 const emptyHash='0'.repeat(40);
 
+// https://support.torbox.app/en/articles/13181686-accessing-torbox-with-nextdns
+export function mediaHost(url) {
+  return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&
+    url.hostname!=='api.torbox.app'&&
+    (/(^|\.)(torbox\.app|torboxcdn\.com|torboxcdn\.net)$/.test(url.hostname)||
+     /\.tb-cdn\.(cx|io|pw|sh|st|to|earth)$/.test(url.hostname));
+}
+
 import {episodeFile,filename} from './episodes.mjs';
 function video(files,id,strict) {
   const file=episodeFile(files,id,strict);
@@ -190,9 +198,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     guard(rev);
     entry.stage='cdn';
     const cdn=new URL(target);
-    if(cdn.protocol!=='https:'||cdn.username||cdn.password||cdn.port||
-       !/(^|\.)(torbox\.app|torboxcdn\.com|torboxcdn\.net|tb-cdn\.cx)$/i.test(cdn.hostname)||
-       cdn.hostname==='api.torbox.app') throw miss;
+    if(!mediaHost(cdn))throw miss;
     entry.stage='metadados';
     const report=await probeTracks(request,cdn.href);
     guard(rev);
