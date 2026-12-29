@@ -9,7 +9,7 @@ async function main() {
   const {streams}=await (await fetch(origin+'/'+key+path)).json();
   console.log('options',streams.length,'p2p',streams.filter(x=>x.infoHash).length,'external',streams.filter(x=>x.externalUrl).length);
   for(const s of streams){
-    console.log(s.name.replace('\n',' '),s.description.match(/[0-9.]+ GB/)?.[0]??'');
+    console.log(s.name.replace('\n',' '),s.description.match(/\b\d+(?:[.,]\d+)? GB\b/)?.[0]??'');
     if(!s.url?.startsWith(origin+'/play/')||!process.argv.includes('--range')) continue;
     const r=await fetch(s.url,{headers:{range:'bytes=0-4095'},redirect:'manual',signal:AbortSignal.timeout(25000)});
     console.log(r.status,r.headers.get('content-type'),r.headers.get('content-length'),r.headers.has('location')?'redirect':'private');
