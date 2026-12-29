@@ -10,10 +10,15 @@ cfg=/etc/ideal-stremio
 unit=/etc/systemd/system/ideal-stremio.service
 test -f "$app/src/server.mjs" && test -f "$unit" && test -f "$cfg/config.local.json" || exit 1
 systemctl is-active --quiet ideal-stremio
+admin=true
 if "$auto"; then
   . "$app/update/runtime.sh"
+  generation=$("$node" "$app/update/verify.mjs" "$app/update/updater.json")
+  if cmp -s deploy/updater.json "$app/update/updater.json"; then admin=false; fi
+  # Só a geração autenticada pode indicar um novo runtime administrativo.
+  if "$admin"; then . ./deploy/runtime.sh; fi
   if [ -f "$app/src/.release" ]; then cp "$app/src/.release" src/.release; fi
-  if diff -qr src "$app/src" >/dev/null && diff -qr public "$app/public" >/dev/null; then
+  if ! "$admin" && diff -qr src "$app/src" >/dev/null && diff -qr public "$app/public" >/dev/null; then
     printf '%s\n' "$IDEAL_REVISION" > "$app/update/checked"
     echo 'Nenhuma mudança no aplicativo.'
     exit 0
@@ -26,6 +31,11 @@ if "$auto"; then
     "$node" --test --test-concurrency=1 --test-reporter=dot
 else
   . ./deploy/runtime.sh
+  if [ -f "$app/update/verify.mjs" ]; then
+    generation=$("$node" "$app/update/verify.mjs" "$app/update/updater.json")
+  else
+    generation=$("$node" deploy/verify.mjs)
+  fi
   echo 'Verificando o código do Ideal.'
   "$node" --test --test-concurrency=1 --test-reporter=dot
   "$node" --check public/torbox.js
@@ -45,6 +55,16 @@ install -d -m0755 "$stage/src" "$stage/public"
 install -m0644 src/*.mjs "$stage/src/"
 install -m0644 public/* "$stage/public/"
 registrar_versao "$stage/src"
+dirs="src public"
+if "$admin"; then
+  preparar_atualizador "$stage/update"
+  dirs="src public update"
+  instalar_unidade "$stage/ideal-stremio.service"
+  if command -v systemd-analyze >/dev/null; then
+    cp deploy/ideal-update.service deploy/ideal-update.timer "$stage/"
+    systemd-analyze verify "$stage/ideal-stremio.service" "$stage/ideal-update.service" "$stage/ideal-update.timer"
+  fi
+fi
 if [ ! -f "$app/src/.release" ] && ! "$auto"; then
   # Migração de instalações anteriores ao controle de reprodução.
   connections=$(ss -Htn state established '( sport = :7000 )')
@@ -60,19 +80,33 @@ else
 fi
 backup=$(mktemp -d /opt/ideal-backup.XXXXXXXX)
 cp -a "$app/src" "$app/public" "$unit" "$backup/"
+if "$admin"; then
+  if [ -d "$app/update" ]; then cp -a "$app/update" "$backup/"; fi
+  for name in ideal-update.service ideal-update.timer; do
+    if [ -f "/etc/systemd/system/$name" ]; then cp -a "/etc/systemd/system/$name" "$backup/"; fi
+  done
+fi
 echo "Backup $backup"
 restore() {
   trap - EXIT HUP INT TERM
   echo 'Restaurando a versão anterior.'
-  for dir in src public; do
+  for dir in $dirs; do
     if [ -d "$stage/old-$dir" ]; then
       if [ -d "$app/$dir" ]; then mv "$app/$dir" "$stage/failed-$dir"; fi
       mv "$stage/old-$dir" "$app/$dir"
+    elif [ "$dir" = update ] && [ ! -d "$backup/update" ] && [ -d "$app/update" ]; then
+      mv "$app/update" "$stage/failed-update"
     fi
   done
-  if ! "$auto"; then
+  if "$admin"; then
     cp -a "$backup/ideal-stremio.service" "$unit"
+    if [ ! -f "$backup/ideal-update.timer" ]; then systemctl disable --now ideal-update.timer || true; fi
+    for name in ideal-update.service ideal-update.timer; do
+      if [ -f "$backup/$name" ]; then cp -a "$backup/$name" "/etc/systemd/system/$name"
+      else rm -f "/etc/systemd/system/$name"; fi
+    done
     systemctl daemon-reload
+    if [ -f "$backup/ideal-update.timer" ]; then systemctl start --no-block ideal-update.timer; fi
   fi
   systemctl restart ideal-stremio
   verificar_servico
@@ -81,13 +115,17 @@ restore() {
   exit 1
 }
 trap restore EXIT HUP INT TERM
-for dir in src public; do
-  mv "$app/$dir" "$stage/old-$dir"
+for dir in $dirs; do
+  if [ -d "$app/$dir" ]; then mv "$app/$dir" "$stage/old-$dir"; fi
   mv "$stage/$dir" "$app/$dir"
 done
-if ! "$auto"; then
-  instalar_unidade "$unit"
-  systemctl daemon-reload
+if "$admin"; then
+  mv "$stage/ideal-stremio.service" "$unit"
+  instalar_timer
+  "$node" "$app/update/verify.mjs" "$app/update/updater.json" >/dev/null
+  cmp "$app/update/install.sh" install.sh
+  cmp "$app/update/update.sh" deploy/update.sh
+  cmp "$app/update/runtime.sh" deploy/runtime.sh
 fi
 systemctl restart ideal-stremio
 verificar_servico
@@ -121,6 +159,4 @@ if "$auto"; then
   if printf '%s' "$previous" | grep -Eq '^/opt/ideal-backup\.[a-zA-Z0-9]{8}$' && [ "$previous" != "$backup" ]; then
     rm -rf -- "$previous"
   fi
-else
-  instalar_timer
 fi

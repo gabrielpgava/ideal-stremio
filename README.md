@@ -33,7 +33,7 @@ Antes de começar, aponte um domínio para o servidor e deixe as portas 80 e 443
 
 O instalador configura o HTTPS pelo Caddy e testa o acesso. Abra o link exibido no final para instalar **Dublado** e **Legendado**. Salve a página nos favoritos.
 
-O instalador ativa a atualização automática do aplicativo pela `main` a cada hora. Para atualizar também o instalador e as unidades do sistema, repita o comando. O domínio salvo e os links continuam os mesmos. Se preferir gerenciar o proxy por conta própria, pressione Enter sem digitar um domínio. [Consulte o guia de hospedagem](docs/servidor.md#hospedagem-própria).
+O instalador ativa a atualização automática do aplicativo pela `main` a cada hora. O próprio atualizador e as unidades do Ideal recebem versões assinadas pelo mantenedor. Instalações anteriores à primeira geração assinada precisam repetir a linha uma vez para migrar. O domínio salvo e os links continuam os mesmos. Se preferir gerenciar o proxy por conta própria, pressione Enter sem digitar um domínio. [Consulte o guia de hospedagem](docs/servidor.md#hospedagem-própria).
 
 [Configuração local](http://127.0.0.1:7000/configure) · [Servidor, TorBox e testes](docs/servidor.md) · [SDK](docs/README.md)
 

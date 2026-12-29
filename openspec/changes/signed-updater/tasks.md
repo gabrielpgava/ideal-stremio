@@ -1,0 +1,1 @@
+- [ ] 1.1 Validar assinaturas, recuperação e atualização na VPS.

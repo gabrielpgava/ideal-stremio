@@ -2,9 +2,10 @@
 Description=Procurar atualizações do Ideal Stremio
 
 [Timer]
-OnActiveSec=10min
+OnActiveSec=2min
 OnUnitInactiveSec=1h
-RandomizedDelaySec=5min
+AccuracySec=5s
+RandomizedDelaySec=10s
 
 [Install]
 WantedBy=timers.target

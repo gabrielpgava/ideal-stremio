@@ -12,6 +12,7 @@ for path in "$app" "$unit"; do
   if [ -e "$path" ]; then echo "Já existe $path. Nenhuma substituição foi feita." >&2; exit 1; fi
 done
 . ./deploy/runtime.sh
+generation=$("$node" deploy/verify.mjs)
 "$node" -e 'const server=require("node:net").createServer()
   .on("error",()=>{console.error("Porta 7000 indisponível.");process.exit(1)})
   .listen(7000,"127.0.0.1",()=>server.close())'
@@ -37,5 +38,6 @@ instalar_unidade "$unit"
 systemctl daemon-reload
 systemctl enable --now ideal-stremio.service
 verificar_servico
+preparar_atualizador "$app/update"
 instalar_timer
 printf '\nIdeal ativo em 127.0.0.1:7000.\n'

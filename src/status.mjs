@@ -7,8 +7,8 @@ export const version='0.6.0';
 function release(){
   try{
     const text=readFileSync(new URL('./.release',import.meta.url),'utf8').trim();
-    const [,sha,seconds]=/^(local|[a-f0-9]{40}) (\d{10})$/.exec(text);
-    return {sha:sha.slice(0,8),date:new Date(Number(seconds)*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (Brasília)'};
+    const [,sha,seconds,generation]=/^(local|[a-f0-9]{40}) (\d{10})(?: ([1-9]\d{0,15}))?$/.exec(text);
+    return {generation,sha:sha.slice(0,8),date:new Date(Number(seconds)*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (Brasília)'};
   }catch{return {sha:'local',date:'Sem registro'};}
 }
 const installed=release();
@@ -53,6 +53,7 @@ export function catalogStatus(directory){
 <div><dt>Tempo por 1.000 fichas</dt><dd>${ready&&rate?fmt(Math.ceil(1000/rate))+' h':'—'}</dd></div></dl>
 <p>${ready?'':'A estimativa começa após uma hora de medição. '}A fila geral inclui repetições e buscas sem resultado. Os populares também têm uma fila separada. O catálogo é descoberto por páginas e o total ainda é desconhecido.</p></section>
 <section><h2>Servidor</h2>
+${installed.generation?`<p>Atualizador assinado · Geração ${installed.generation}</p>`:''}
 <dl class="release"><div><dt>Versão instalada</dt><dd>${version}</dd></div>
 <div><dt>Revisão</dt><dd>${installed.sha}</dd></div>
 <div><dt>Última atualização</dt><dd>${installed.date}</dd></div></dl></section>

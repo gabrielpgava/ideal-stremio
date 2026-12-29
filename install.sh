@@ -52,8 +52,9 @@ instalar_ideal() {
     --max-filesize 33554432 -o ideal.tgz https://codeload.github.com/gabrielpgava/ideal-stremio/tar.gz/"$IDEAL_REVISION"
   tar -xzf ideal.tgz --strip-components=1 --no-same-owner --no-same-permissions
   [ -f src/server.mjs ] && [ -f deploy/runtime.sh ] && [ -f deploy/https.sh ] && [ -f "deploy/$acao.sh" ] || falha 'Pacote do Ideal incompleto.'
+  special=$(find . ! -type f ! -type d -print -quit)
+  [ -z "$special" ] || falha 'Pacote contém arquivos especiais.'
   if "$auto"; then
-    [ -z "$(find . ! -type f ! -type d -print -quit)" ] || falha 'Pacote contém arquivos especiais.'
     chmod -R a+rX,go-w .
     sh "$app/update/update.sh" --auto </dev/null
     return

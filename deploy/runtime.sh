@@ -46,16 +46,26 @@ verificar_servico() {
 }
 
 registrar_versao() {
-  printf '%s %s\n' "${IDEAL_REVISION:-local}" "$(date +%s)" > "$1/.release"
+  printf '%s %s %s\n' "${IDEAL_REVISION:-local}" "$(date +%s)" "$generation" > "$1/.release"
   chmod 644 "$1/.release"
 }
 
+preparar_atualizador() {
+  install -d -m 0700 "$1"
+  for file in install.sh deploy/runtime.sh deploy/update.sh; do sh -n "$file"; done
+  install -m0600 install.sh deploy/update.sh deploy/runtime.sh deploy/verify.mjs deploy/updater.pub deploy/updater.json "$1/"
+  if [ -f "$app/update/previous" ]; then cp "$app/update/previous" "$1/"; fi
+  "$node" "$1/verify.mjs" "$1/updater.json" >/dev/null
+}
+
 instalar_timer() {
-  install -d -m 0700 "$app/update"
-  rm -f "$app/update/checked"
-  install -m0600 install.sh deploy/update.sh deploy/runtime.sh "$app/update/"
   install -m0644 deploy/ideal-update.service deploy/ideal-update.timer /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable --now ideal-update.timer
-  echo 'Atualizações automáticas ativadas. Para desativar, execute systemctl disable --now ideal-update.timer'
+  if [ "${auto:-false}" = false ]; then
+    systemctl enable ideal-update.timer
+    systemctl restart ideal-update.timer
+  fi
+  systemctl is-enabled --quiet ideal-update.timer
+  systemctl is-active --quiet ideal-update.timer
+  echo "Atualizador assinado, geração $generation."
 }
