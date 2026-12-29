@@ -28,3 +28,19 @@ Em Matrix, uma consulta local posterior ao índice retornou um candidato da API 
 ## Reprodução
 
 Em Sintel, a opção MP4 da Blender Foundation pelo Ideal exibiu imagem após cerca de 35 segundos. O contador avançou de 5 para 7 segundos de 14min48s e o salto chegou aos 17 segundos. Foi possível selecionar Português e retornar à lista. A legenda do estúdio respondeu à consulta HTTP. Sincronização, áudio PT-BR, retomada e autoplay ficaram sem confirmação. Os demais títulos foram consultados apenas por metadados. A presença de opções TorBox não comprova reprodução.
+
+## Reteste dos cartões em português
+
+A atualização 177e29a foi aplicada sobre a versão 0.5.1 em produção, preservando o manifesto instalado. A suíte da branch local passou em 33 testes. O pacote isolado, sem as alterações de 6887384, passou em 30 testes no computador e na VPS. O conteúdo instalado correspondeu ao pacote testado. O serviço e o Caddy permaneceram ativos após o reinício.
+
+| Ficha no Stremio Desktop | Resultado do Ideal no reteste |
+| --- | --- |
+| Dexter Ressurreição T02E03 | Três opções em inglês segundo as faixas e duas com inglês provável. Sugestão em 1080p. Resumo até 01:25 e abertura até 03:10. |
+| The Last of Us T01E01 | Antes, cinco opções com idioma não confirmado. Depois, uma em inglês segundo a faixa e quatro com inglês provável. |
+| The Last of Us T01E02 | Uma opção com dublagem provável. |
+| Interestelar | Duas opções com dublagem provável e uma sugestão. |
+| Sintel | Uma opção dublada e duas legendadas. Reprodução testada no MP4 do estúdio. |
+
+A API devolveu HTTP 200 e as mesmas contagens nas quatro consultas diretas de Dexter T02E03, The Last of Us T01E01, Interestelar e Sintel. Nenhuma dessas respostas continha o campo duplicado, links externos de reprodução ou infoHash.
+
+O MP4 de Sintel exibiu imagem e passou de 00:22 a 00:26. Após avançar, as legendas estavam desligadas. A seleção de Português na opção exclusiva exibiu a fala esperada com acentos em 01:54. Ao sair e reabrir o mesmo cartão, o vídeo retomou em 01:54 com legenda, avançou até 02:01 e voltou à lista ao sair. O teste não incluiu reprodução dos títulos comerciais nem confirmação auditiva de dublagem.

@@ -2,19 +2,32 @@
 
 [Documentação local do SDK do Stremio](docs/README.md)
 
-Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Você pode instalar os perfis separados na mesma conta do Stremio. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
+Escolha **Dublado**, **Legendado** ou os dois grupos juntos. Para ver os dois grupos na mesma conta, basta uma instalação do perfil combinado. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
 ## Servidor nativo • 0.5.1
 
 Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Escolha o perfil, copie o link e instale-o no Stremio. Mantenha esse endereço privado.
 
-O perfil combinado usa uma instalação e dois catálogos de filmes, dublados e legendados. Ambos vêm de resultados com ID IMDb, indicador de idioma, formato de filme e seeds. O servidor guarda as listas por 30 minutos. Os filtros de resolução e áudio duplo valem também para as capas. Quem instalou uma versão com um catálogo só pode precisar reinstalar uma vez pelo mesmo endereço para atualizar o manifesto. A chave do TorBox é preservada.
+O perfil combinado usa uma instalação e dois catálogos de filmes, dublados e legendados. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e áudio duplo valem também para as capas. Quem instalou uma versão com um catálogo só pode precisar reinstalar uma vez pelo mesmo endereço para atualizar o manifesto. A chave do TorBox é preservada.
 
 Cada catálogo inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
 
-O servidor recebe o ID IMDb, busca o título e tenta obter o nome em português no Wikidata. Consulta Knaben (incluindo a busca pelo nome brasileiro), The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Uma falha em um índice não bloqueia os demais. O resultado precisa corresponder ao título e ano ou episódio e ter indicações de áudio ou legenda em português. A disponibilidade depende do índice, dos nomes de lançamento e da data de atualização dos seeds. No modo combinado, quando não existe opção identificada para um episódio, resultados individuais sem idioma confirmado podem aparecer com aviso explícito e ficam fora dos dois perfis filtrados. O cache não comprova o idioma. Pacotes só são oferecidos com o arquivo do episódio identificado no TorBox e conferido de novo na reprodução. A continuidade usa bingeGroup por idioma, resolução, áudio duplo e transporte, independente do indexador. O cliente decide o avanço para o próximo episódio. Não guardamos histórico de reprodução da família. O rótulo reflete os dados publicados. Não há análise das faixas por download.
+### Como escolher o vídeo
 
-Em cada grupo são oferecidas até cinco versões com cache verificado. A ordem considera resolução, seeds e áudio simples nos empates. Uma capa no catálogo não garante que uma cópia em cache esteja disponível. O servidor de produção usa o modo nativo, exige TorBox para os resultados dos índices e não entrega P2P diretamente. Sem o TorBox permanecem apenas as fontes independentes de teste. Entradas com extensão perigosa, listas ambíguas ou sem arquivo elegível são descartadas. Os formatos verificados no caminho TorBox são MKV, WebM, MP4 e M4V. Antes de servir o arquivo, o servidor exige uma faixa de vídeo no cabeçalho do contêiner. Uma extensão ou um cabeçalho válido por si só não elimina todo risco. Mantenha o cliente atualizado.
+Quando há várias opções do TorBox no mesmo grupo, procure **Sugestão**. O Ideal prioriza faixas identificadas e depois considera a resolução e o número de fontes que compartilham o arquivo. Cada grupo tem até cinco opções do TorBox.
+
+- **Inglês** indica que os dados da faixa de áudio informam esse idioma.
+- **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.
+- **Confira o áudio** aparece quando faltam pistas confiáveis. Abra o menu de áudio do Stremio para conferir as opções.
+- **Legenda em português** informa o idioma do texto. A fala pode estar em outro idioma.
+
+A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título em português e o idioma original. O Ideal consulta Knaben, The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Uma falha em um índice não bloqueia os demais. A análise das faixas ocorre ao abrir um vídeo do TorBox ou a pedido do administrador. Na próxima consulta, as faixas identificadas têm prioridade sobre o nome do arquivo.
+
+No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, áudio duplo e transporte, sem guardar histórico familiar.
+
+### Disponibilidade e segurança
+
+Uma capa no catálogo não garante que uma cópia em cache esteja disponível. O servidor de produção usa o modo nativo, exige TorBox para os resultados dos índices e não entrega P2P diretamente. Sem o TorBox permanecem apenas as fontes independentes de teste. Entradas com extensão perigosa, listas ambíguas ou sem arquivo elegível são descartadas. Os formatos verificados no caminho TorBox são MKV, WebM, MP4 e M4V. Antes de servir o arquivo, o servidor exige uma faixa de vídeo no cabeçalho do contêiner. Uma extensão ou um cabeçalho válido por si só não elimina todo risco. Mantenha o cliente atualizado.
 
 ### TorBox opcional em instalação nativa com systemd
 
