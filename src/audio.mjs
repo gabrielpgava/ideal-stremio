@@ -77,49 +77,96 @@ function mkv(b,total) {
   if(!(result.duration>0&&result.duration<=86400))throw Error('invalid video');
   return result;
 }
-function* atoms(b,start=0,end=b.length) {
-  for(let i=0;i<4096&&start+8<=end;i++){
-    let n=b.readUInt32BE(start),skip=8;
-    if(n===1){if(start+16>end) return;n=Number(b.readBigUInt64BE(start+8));skip=16;}
-    if(!Number.isSafeInteger(n)||n<skip) return;
-    if(start+n>end&&end!==b.length)throw Error('invalid video');
-    yield [b.toString('latin1',start+4,start+8),start+skip,start+n];
-    start+=n;
-  }
-}
-function mp4(b) {
+async function mp4(head,total,range) {
   const result={format:'MP4',video:false,audio:[],subtitles:[]};
-  for(const [tag,a,z] of atoms(b)) {
-    if(tag!=='moov'||z>b.length) continue;
-    for(const [t,j,k] of atoms(b,a,z)) if(t==='trak')
-      for(const [m,s,e] of atoms(b,j,k)) if(m==='mdia') {
-        let kind,language,codec,duration;
-        for(const [key,p,q] of atoms(b,s,e)) {
-          if(q>e||e>k||k>z)throw Error('invalid video');
-          if(key==='minf')for(const [box,l,r] of atoms(b,p,q))if(box==='stbl'&&r<=q)
-            for(const [atom,x,y] of atoms(b,l,r))if(atom==='stsd'&&y<=r&&y-x>=94&&b.readUInt32BE(x+4)>0)
-              for(const [format,h,end] of atoms(b,x+8,y))if(end<=y&&end-h>=78&&b.readUInt16BE(h+24)&&b.readUInt16BE(h+26))codec=format;
-          if(key==='hdlr'&&q>=p+12) kind=b.toString('ascii',p+8,p+12);
-          if(key==='elng') language=b.toString('utf8',p+4,q).replace(/\0/g,'');
-          if(key==='mdhd'&&b[p]<=1) {
-            const scale=p+(b[p]?20:12);
-            if(scale+(b[p]?12:8)>q)throw Error('invalid video');
-            duration=(b[p]?Number(b.readBigUInt64BE(scale+4)):b.readUInt32BE(scale+4))/b.readUInt32BE(scale);
-            const off=p+(b[p]===1?32:20);
-            if(!language&&off+2<=q) {
-              const num=b.readUInt16BE(off);
-              language=String.fromCharCode(...[10,5,0].map(n=>96+((num>>n)&31)));
-            }
-          }
-        }
-        if(kind==='vide'&&duration>0&&duration<=86400&&/^(avc[13]|hvc1|hev1|av01|vp09|mp4v|dvhe|dvh1)$/.test(codec)){
-          result.video=true;
-          result.duration=duration;
-        }
-        if(kind==='soun')result.audio.push(lang(language));
-        if(['text','subt','sbtl','clcp'].includes(kind))result.subtitles.push(lang(language));
-      }
+  const chunks=[{offset:0,b:head}];
+  let remaining=4096;
+  function check(ok){if(!ok)throw Error('invalid video');}
+  // Sample tables may span megabytes. Follow bounded box offsets instead of reading their payload.
+  async function read(at,n){
+    check(at>=0&&n>0&&at+n<=total);
+    let chunk=chunks.find(x=>x.offset<=at&&at+n<=x.offset+x.b.length);
+    if(!chunk){
+      check(chunks.length<=8&&at>0);
+      chunk={offset:at,b:await range(at,cap/8)};
+      check(chunk.b.length>=n);
+      chunks.push(chunk);
+    }
+    const pos=at-chunk.offset;
+    return chunk.b.subarray(pos,pos+n);
   }
+  async function* atoms(at,end){
+    while(at<end){
+      check(--remaining>=0&&at+8<=end);
+      const b=await read(at,8);
+      let size=b.readUInt32BE(),skip=8;
+      if(size===1){
+        check(at+16<=end);
+        size=Number((await read(at+8,8)).readBigUInt64BE());skip=16;
+      }
+      check(Number.isSafeInteger(size)&&size>=skip&&size<=end-at);
+      yield [b.toString('latin1',4,8),at+skip,at+size];
+      at+=size;
+    }
+  }
+  async function videoDescription(start,end){
+    for await(const [tag,a,z] of atoms(start,end))if(tag==='stbl')
+      for await(const [type,p,q] of atoms(a,z))if(type==='stsd'){
+        check(q-p>=94);
+        const count=(await read(p,8)).readUInt32BE(4);
+        let found=false,entries=0;
+        for await(const [codec,s,e] of atoms(p+8,q)){
+          entries++;
+          if(e-s<78||!/^(avc[13]|hvc1|hev1|av01|vp09|mp4v|dvhe|dvh1)$/.test(codec))continue;
+          const dim=await read(s+24,4);
+          if([dim.readUInt16BE(),dim.readUInt16BE(2)].every(x=>x>0&&x<=16384))found=true;
+        }
+        return found&&entries===count;
+      }
+    return false;
+  }
+  async function track(start,end){
+    let kind,language,extended,name,duration,info;
+    for await(const [key,p,q] of atoms(start,end)){
+      if(key==='minf')info=[p,q];
+      if(key==='hdlr'){
+        check(!kind&&q-p>=12);
+        const b=await read(p,Math.min(q-p,160));
+        kind=b.toString('latin1',8,12);
+        if(b.length>24)name=b.toString('utf8',24).split('\0')[0];
+      }
+      if(key==='elng'){
+        check(q-p>4&&q-p<=68);
+        extended=(await read(p+4,q-p-4)).toString('utf8').replace(/\0+$/,'');
+      }
+      if(key==='mdhd'){
+        check(duration===undefined&&q-p>=24);
+        const b=await read(p,Math.min(q-p,36));
+        check(b[0]<=1&&(!b[0]||b.length===36));
+        const scale=b[0]?20:12;
+        duration=(b[0]?Number(b.readBigUInt64BE(scale+4)):b.readUInt32BE(scale+4))/b.readUInt32BE(scale);
+        const num=b.readUInt16BE(b[0]?32:20);
+        language=String.fromCharCode(...[10,5,0].map(n=>96+((num>>n)&31)));
+      }
+    }
+    if(kind==='vide'&&duration>0&&duration<=86400&&info&&await videoDescription(...info)){
+      result.video=true;
+      result.duration=duration;
+    }
+    if(kind==='soun')result.audio.push(lang(extended||language,name));
+    if(['text','subt','sbtl','clcp'].includes(kind))result.subtitles.push(lang(extended||language,name));
+  }
+  let movie=false,data=false;
+  for await(const [tag,a,z] of atoms(0,total)){
+    if(tag==='ftyp')check(a===8&&z>=16&&z<=head.length&&z%4===0&&
+      /^(?:isom|iso[2-9]|mp4[12]|M4V |avc1|dash|MSNV)$/.test(head.toString('latin1',8,12)));
+    if(tag==='mdat'&&z>a)data=true;
+    if(tag!=='moov')continue;
+    check(!movie);movie=true;
+    for await(const [t,j,k] of atoms(a,z))if(t==='trak')
+      for await(const [m,s,e] of atoms(j,k))if(m==='mdia')await track(s,e);
+  }
+  check(movie&&data&&result.video);
   return result;
 }
 
@@ -131,15 +178,16 @@ export function validResponse(r) {
 
 export async function probeTracks(request,url) {
   let bytes=0,total;
-  async function range(start) {
-    const end=Math.min(start+cap-1,(total??Infinity)-1);
+  const signal=AbortSignal.timeout(15000);
+  async function range(start,length=cap) {
+    const end=Math.min(start+length-1,(total??Infinity)-1);
     const r=await request(url,{redirect:'error',headers:{Range:'bytes='+start+'-'+end,'Accept-Encoding':'identity'},
-      signal:AbortSignal.timeout(9000)});
+      signal});
     const match=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(r.headers.get('content-range'));
     if(r.status!==206||!match||!validResponse(r)||!Number.isSafeInteger(+match[3])||
        +match[2]>=+match[3]||+match[2]<start||
        (r.headers.has('content-length')&&+r.headers.get('content-length')!==+match[2]-start+1)||+match[1]!==start||+match[2]>end||+match[3]<=cap*2||
-       (total&&total!==+match[3])||Number(r.headers.get('content-length'))>cap){
+       (total&&(total!==+match[3]||+match[2]!==end))||Number(r.headers.get('content-length'))>length){
       await r.body?.cancel();throw Error('range');
     }
     total=+match[3];
@@ -147,7 +195,7 @@ export async function probeTracks(request,url) {
     let received=0;
     for await(const data of r.body){
       bytes+=data.length;
-      if(bytes>cap*2||(received+=data.length)>cap) throw Error('range');
+      if(bytes>cap*2||(received+=data.length)>length) throw Error('range');
       parts.push(data);
     }
     if(received!==Number(match[2])-start+1)throw Error('range');
@@ -156,16 +204,7 @@ export async function probeTracks(request,url) {
   const b=await range(0);
   let result;
   if(b.length>=4&&b.readUInt32BE(0)===0x1a45dfa3) result=mkv(b,total);
-  else if(b.toString('latin1',4,8)==='ftyp'){
-    const boxes=[...atoms(b)];
-    if(!boxes.length||boxes[0][2]<16||boxes[0][2]>b.length||
-       !boxes.some(([tag,p,q])=>tag==='mdat'&&q>p&&q<=total))throw Error('invalid video');
-    result=mp4(b);
-    if(!result.video) {
-      const offset=[...atoms(b)].find(([tag])=>tag==='mdat')?.[2];
-      if(offset>=cap&&offset<total) result=mp4(await range(offset));
-    }
-  }
+  else if(b.toString('latin1',4,8)==='ftyp') result=await mp4(b,total,range);
   if(!result?.video) throw Error('invalid video');
   return {...result,total,bytes};
 }

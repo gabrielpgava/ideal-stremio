@@ -26,3 +26,8 @@ O Ideal SHALL identificar faixas usando apenas metadados autorizados, sem expor 
 #### Scenario: Prevenção de uso indevido
 - **WHEN** a conta está suspensa ou a consulta é uma antecipação do catálogo
 - **THEN** não registrar novos itens e não pedir links de vídeo em segundo plano
+
+#### Scenario: Metadados de MP4 maiores que a janela de leitura
+- **WHEN** moov excede os 256 KiB iniciais
+- **THEN** o leitor SHALL validar ftyp, mdat, limites das caixas, vídeo, duração, dimensões e codec usando até mais 256 KiB
+- **AND** sem prova suficiente a edição permanece indisponível
