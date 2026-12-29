@@ -78,3 +78,42 @@ Na primeira consulta direta da versão 0.6.0, com TorBox ativo, foram observadas
 | As Vantagens de Ser Invisível | 1 provável | 0 |
 
 A consulta dos dois perfis na VPS levou 195 ms para Dexter T02E03, 277 ms para T02E04, 262 ms para Matrix e 179 ms para Interestelar. Para Um Sonho de Liberdade, foram 1.635 ms na primeira consulta e 173 ms na repetição, sem opções. O grupo de continuidade de T02E02 e T02E03 coincidiu na opção dublada. T02E04 também ficou sem cartão do Ideal no Desktop. A reprodução automática não foi observada.
+
+## Reteste da versão 0.6.0 com a revisão bd16cbb
+
+### VPS pelo Termix
+
+Conferi o pacote e os arquivos instalados pelo SHA-256. O procedimento fez backup. Os 46 testes passaram no Mac e no Debian. O primeiro pedido de saúde durante o reinício encontrou a porta fechada e a tentativa seguinte passou. Ideal e Caddy ficaram ativos e o TorBox voltou pronto para consultas.
+
+### Catálogos e tempo de resposta da API
+
+As medidas abaixo são amostras da API na VPS. O tempo até aparecer imagem no aplicativo depende também da conexão e do player.
+
+| Catálogo do Ideal | Capas antes | Capas após conferir disponibilidade | Primeira consulta | Repetição |
+| --- | ---: | ---: | ---: | ---: |
+| Dublado | 54 | 18 | 3.566 ms | 21 ms |
+| Legendado | 13 | 2 | 333 ms | 5 ms |
+
+As duas primeiras fichas de Dublado retornaram 2 e 4 cartões em 1.569 e 2.058 ms. As duas primeiras de Legendado retornaram 1 e 2 em 1.406 e 607 ms. As prateleiras consideram até 100 identificadores de arquivo por lista em lotes de 24, com reaproveitamento por até dois minutos. A ficha confere a disponibilidade novamente. Uma capa pode perder as opções se o cache mudar.
+
+| Ficha consultada nos dois addons juntos | Dublado | Legendado | Tempo |
+| --- | ---: | ---: | ---: |
+| Dexter T02E03 | 1 | 1 | 996 ms e 208 ms na repetição |
+| Dexter T02E04 | 0 | 0 | 1.289 ms |
+| Matrix | 0 | 0 | 2.017 ms |
+| Interestelar | 2 prováveis | 0 | 985 ms |
+
+Zero significa que a consulta terminou sem opção compatível. Pode haver outras edições fora dos índices, sem cache ou sem evidência suficiente. A interface encerra o carregamento ao receber a lista. Após uma lista vazia, uma nova solicitação a partir de 30 segundos pode renovar a busca. A ficha aberta não é atualizada automaticamente pelo addon.
+
+O índice dos dois addons guarda até 96 consultas em memória. Ao receber outro pedido após dez minutos, pode servir os metadados anteriores durante a atualização, por no máximo uma hora desde a busca original. A fila prioriza o episódio seguinte da mesma temporada após o primeiro GET de mídia validado, depois os quatro primeiros resultados de uma busca própria e as duas primeiras capas de cada catálogo. Essa etapa não registra itens no TorBox. O [protocolo do Stremio](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/protocol.md) não entrega ao addon a ordem de Continuar assistindo nem as listas dos outros addons. O Ideal não grava um histórico familiar.
+
+### Stremio Desktop 5.1.33
+
+- **Dexter T02E03** — o indicador de dois addons carregando deu lugar ao seletor Todos. Os dois filtros mostraram a mesma edição de 1080p e 3,43 GB, cada um com instrução própria de áudio. A antiga contagem de fontes indicava pessoas compartilhando uma edição. Esse número saiu dos cartões TorBox.
+- **Legendado** — o vídeo avançou de 00:01 a 00:10 e o salto foi até 00:20. Entre duas observações, a posição mudou de 00:25 para 42:05 por motivo indeterminado. Com o áudio em inglês e a legenda completa em português do Brasil selecionados no player, ouvi diálogo em inglês e vi a tradução na imagem entre 42:15 e 42:18. A legenda forçada apareceu como alternativa separada.
+- **Dublado** — ao reabrir pelo outro cartão, o vídeo retomou em 42:18. Selecionei Português (Brasil), ouvi a dublagem e observei a imagem avançar de 42:31 a 42:35. O teste atualizou a retomada do perfil para T02E03, com cerca de 15 minutos restantes.
+- **Dexter T02E04** — a ficha terminou de carregar sem opção do Ideal. Sem teste de reprodução automática para o episódio seguinte.
+- **Interestelar** — a pesquisa em português encontrou Interstellar. A ficha geral mostrou três addons carregando e depois dois cartões do Ideal Dublado. Somente consulta da ficha.
+- **Sintel** — ao rolar a busca, o curta apareceu nas duas seções do Ideal. Abri a ficha pela seção Legendado. O seletor Todos mostrou um cartão Dublado e dois Legendado. A reprodução do curta foi testada na etapa anterior.
+
+Os cartões de Dexter indicaram o fim do resumo em 01:25 e da abertura em 03:10. A [resposta de stream do SDK](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/api/responses/stream.md) não oferece ao addon um botão para saltar a esses horários ou um comando para escolher a faixa. A seleção fica no player nativo.
