@@ -11,7 +11,7 @@ const row={imdb:'https://www.imdb.com/pt/title/'+imdb+'/',year:'2026',
   details:'https://invalid.test/details',magnet_link:'magnet:invalid'};
 const prefs={mode:'todos',ceiling:1080,origin:'https://example.test'};
 const file={name:'Jardim.Azul.S02E03.1080p.DUAL.mkv',size:1073741824};
-function setup(rows,files=[file],html) {
+function setup(rows,files=[file],html,dualHtml) {
   const store=trackStore();
   const state={calls:[],ids:[],tickets:[],store,files};
   const req=async(u,options)=>{
@@ -19,6 +19,8 @@ function setup(rows,files=[file],html) {
     if(u.hostname==='query.wikidata.org')return Response.json({results:{bindings:[{name:{value:'Jardim Azul','xml:lang':'pt-br'},lang:{value:'en'}}]}});
     if(html&&u.hostname==='bitsearch.eu'&&u.searchParams.get('q')==='Blue Garden S02E03')
       return new Response(html);
+    if(dualHtml&&u.hostname==='bitsearch.eu'&&u.searchParams.get('q')==='Blue Garden S02E03 DUAL')
+      return new Response(dualHtml);
     if(u.hostname==='torrent-indexer.darklyn.org'){
       state.calls.push([String(u),options.redirect,options.headers.authorization]);
       return Response.json({results:rows,count:rows.length});
@@ -85,12 +87,28 @@ test('Filme exige ano e título corretos mesmo com o código IMDb exato',async()
   }
 });
 
-test('O dual-audio exige o título no arquivo e só entra em Dublado após a leitura da faixa',async()=>{
-  const alt='a'.repeat(40);
-  const html=(h,title='Blue Garden S02E03 1080p DUAL')=>`<div class="torrent-result-card bg">
+const html=(h,title='Blue Garden S02E03 1080p DUAL')=>`<div class="torrent-result-card bg">
     <a data-listed-torrent="1"> www.UIndex.org - ${title} </a>
     <span data-swarm-field="seeders">42</span>
     <a href="magnet:?xt&#x3D;urn:btih:${h}&amp;dn=x">link</a></div>`;
+
+test('A busca DUAL recupera uma edição omitida, sem duplicar a anterior nem presumir o idioma',async()=>{
+  const alt='b'.repeat(40);
+  const s=setup([], [file],html(hash),html(hash)+html(alt,'Blue Garden S02E03 2160p DUAL')+
+    html('c'.repeat(40),'Blue Garden S02E04 2160p DUAL'));
+  const get=ceiling=>s.resolve('series',id,{...prefs,ceiling,mode:'dub'});
+  assert.deepEqual(await get(2160),[]);
+  assert.deepEqual(s.ids,[hash,alt]);
+  s.store.store(alt,id,{audio:['en','pt-BR'],subtitles:['pt-BR']});
+  assert.deepEqual(await get(1080),[]);
+  const list=await get(2160);
+  assert.equal(list.length,1);
+  assert.match(list[0].name,/Dublado\n2160p/);
+  assert.deepEqual(s.tickets,[[alt,id]]);
+});
+
+test('O dual-audio exige o título no arquivo e só entra em Dublado após a leitura da faixa',async()=>{
+  const alt='a'.repeat(40);
   const bad=html(hash,'Blue Garden S02E03-E04 Dual')+html(hash,'Outro S02E03 Dual')+
     html(hash,'Blue Garden S02E03 DUAL.exe')+html(hash+'a');
   const s=setup([], [file],bad+html(alt));

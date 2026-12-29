@@ -20,3 +20,6 @@ O perfil prioriza apenas as fontes de reprodução. A análise pode registrar no
 Duas edições em cache responderam com 206. O primeiro bloco tinha a caixa ftyp e o início de moov, com 5.175.803 e 7.053.550 bytes. O leitor precisava da caixa inteira e de mdat no primeiro bloco. A [estrutura de caixas](https://developer.apple.com/documentation/quicktime-file-format/atoms) permite localizar a próxima pela posição e pelo tamanho da anterior.
 
 A proposta é caminhar pelos cabeçalhos da hierarquia, saltar tabelas grandes e validar cada caixa nos limites da sua caixa pai e do arquivo. Compartilhar o leitor da reprodução e da análise. Limitar as consultas adicionais a oito trechos de até 32 KiB no total de 256 KiB, com prazo comum. Recusar estrutura incompleta, faixa sem prova de vídeo, divergência no Range ou excesso de orçamento. Repetir o teste nas edições já cadastradas.
+
+## Exploração da consulta por episódio
+No reteste do BitSearch, a primeira página geral omitiu uma edição em cache de 2160p. A consulta pelo nome original, episódio e DUAL recuperou esse arquivo. Acrescentar essa consulta para séries com TorBox. A palavra DUAL serve para descoberta. Continuam obrigatórios os filtros de nome, episódio e resolução, a conferência dos arquivos e a comprovação de idioma.

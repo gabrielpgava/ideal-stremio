@@ -144,8 +144,8 @@ const nyaa=async(request,m)=>{
   }));
 };
 const releaseTitle=title=>title.replace(/^www\.UIndex\.org\s+-\s+/i,'');
-async function bitSearch(request,m,name) {
-  const q=name.replace(/[:!?]/g,'')+' '+(m.episode??m.year);
+async function bitSearch(request,m,name,suffix='') {
+  const q=name.replace(/[:!?]/g,'')+' '+(m.episode??m.year)+suffix;
   const html=await get(request,'https://bitsearch.eu/search',{q},'html');
   return html.split('<div class="torrent-result-card ').slice(1,51).flatMap(card=>{
     const title=card.match(/data-listed-torrent="[^"]+"[^>]*>([^<]{1,500})<\/a>/)?.[1]?.trim();
@@ -196,6 +196,7 @@ export async function indexes(request,m,withTorBox=false) {
       if(withTorBox) {
         providers.push(['Torrents-CSV',()=>csvSearch(request,m,m.name)],
           ['BitSearch',()=>bitSearch(request,m,m.name)]);
+        if(m.episode)providers.push(['BitSearch Dual',()=>bitSearch(request,m,m.name,' DUAL')]);
         if(br) providers.push(['Torrents-CSV BR',()=>csvSearch(request,m,br)],
           ['BitSearch BR',()=>bitSearch(request,m,br)]);
       }
