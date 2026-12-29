@@ -117,3 +117,35 @@ O índice dos dois addons guarda até 96 consultas em memória. Ao receber outro
 - **Sintel** — ao rolar a busca, o curta apareceu nas duas seções do Ideal. Abri a ficha pela seção Legendado. O seletor Todos mostrou um cartão Dublado e dois Legendado. A reprodução do curta foi testada na etapa anterior.
 
 Os cartões de Dexter indicaram o fim do resumo em 01:25 e da abertura em 03:10. A [resposta de stream do SDK](https://github.com/Stremio/stremio-addon-sdk/blob/master/docs/api/responses/stream.md) não oferece ao addon um botão para saltar a esses horários ou um comando para escolher a faixa. A seleção fica no player nativo.
+
+## Mais edições no Ideal 0.6.0 até b452e25
+
+### VPS e API
+
+O limite passou de 24 para 96 candidatos distintos por ficha. A pesquisa de Dexter T02E03 passou de 17 para 20 candidatos na amostra dos índices. Uma busca específica por áudio duplo encontrou a edição em 2160p que faltava na primeira página. O TorBox confirmou o cache e a análise identificou as faixas. Outra edição de 1,04 GB tinha inglês e turco, sem legenda em português.
+
+Em Interestelar, as caixas de metadados de dois MP4 mediam mais de 5 MB cada. A leitura por trechos conseguiu validar os vídeos com 327.779 e 360.547 bytes. Um tinha áudio sem identificação e outro português sem região e inglês. Nenhum tinha legenda em português. Ambos ficaram fora dos dois grupos. Não houve reprodução do filme.
+
+A atualização pelo Termix fez backup e manteve os endereços. Os 59 testes passaram no Mac com Node 26.15.0 e na VPS com Node 20.19.2. A saúde respondeu após o reinício. Ideal e Caddy ativos, arquivos instalados iguais aos do pacote. O TorBox estava pronto e havia cinco reservas nas últimas 24 horas ao final das consultas. Reserva conta uma tentativa, mesmo se a análise falhar.
+
+| Consulta da API na VPS | Dublado | Legendado |
+| --- | ---: | ---: |
+| Dexter T02E02 | 1 provável | 0 |
+| Dexter T02E03 | 2 | 2 |
+| Dexter T02E04 e T02E05 | 0 | 0 |
+| Dexter T02E06 | 1 provável | 0 |
+| The Last of Us T01E01 | 0 | 0 |
+| The Last of Us T01E02 | 1 provável | 0 |
+| Breaking Bad e Stranger Things T01E01 | 0 | 0 |
+| Matrix | 0 | 0 |
+| Interestelar e As Vantagens de Ser Invisível | 1 provável por filme | 0 |
+| Toy Story | 2 prováveis | 0 |
+
+Amostras durante a atualização. Na medição final, os dois filtros juntos levaram 824, 1.444, 1.330 e 796 ms para T02E03 a T02E06, respectivamente. Os zeros indicam ausência de opção elegível naquele momento.
+
+### Stremio Desktop 5.1.33
+
+- Em Todos, a ordem das fontes começa por Ideal • Dublado e Ideal • Legendado. Não alterei a pesquisa nem o painel. Ao reabrir T02E03 após a análise, cada grupo passou de uma para duas opções. São os mesmos dois arquivos de 2160p (9,99 GB) e 1080p (3,43 GB).
+- Em 2160p, o player iniciou em inglês. Selecionei Português (Brasil), ouvi a dublagem e vi o vídeo avançar de 45:46 a 45:53. Voltei a 45:43 e a reprodução prosseguiu. Por Legendado, houve retomada em 45:54. Após recuar, ouvi o inglês e vi a tradução com a faixa completa em português brasileiro, separada da legenda forçada.
+- Em 1080p, vi imagem e avanço de 45:58 a 46:03 e as duas faixas no menu. O trecho curto desta rodada não permitiu confirmar a fala novamente. A duração de 56:42 difere dos 55:32 da edição de 2160p. Mudar de versão pode alterar a cena na retomada.
+- T02E04 terminou de carregar sem cartão Ideal. O teste não comprovou avanço automático. A verificação de Sintel está na rodada anterior.
