@@ -56,3 +56,25 @@ As duas alternativas do BitSearch estavam em cache. Só a de 3,43 GB foi registr
 - **API** — HEAD 200 com vídeo Matroska. Após a leitura das faixas, a lista do perfil instalado passou a oferecer uma opção dublada de 1080p e duas em inglês. Todas usam tickets do Ideal.
 - **Stremio Desktop 5.1.33** — o cartão de 3,43 GB apareceu como Dublado. A reprodução retomou com imagem e avançou de 51:41 para 51:44. O menu mostrou Português (Brasil) e inglês dos Estados Unidos. Após selecionar a faixa brasileira, recuar dez segundos e retomar, o contador avançou de 51:34 para 51:41. Foi possível ouvir o diálogo em português brasileiro e ler a legenda brasileira completa incorporada. O player também ofereceu a opção de legenda forçada. Retorno à ficha confirmado.
 - **Limites** — teste curto do episódio autorizado. A disponibilidade depende da resposta dos índices e do cache. Sem reprodução de episódios vizinhos ou teste de avanço automático.
+
+## Dois addons no mesmo servidor, versão 0.6.0
+
+A seleção combinada de 8d6461b destacava a primeira dublagem verificada. Uma conferência inicial do pacote falhou por um espaço extra no nome digitado no terminal. A comparação independente do SHA-256 do pacote e dos arquivos instalados confirmou a revisão correta. Para 4d7d8a8, a conferência passou antes da extração e após a instalação. A VPS fez backup e passou nos 42 testes sequenciais. A primeira consulta de saúde durante o reinício precisou de uma nova tentativa. A segunda confirmou a versão e os dois manifestos. Ideal e Caddy ativos.
+
+Com b762c9b e 4d7d8a8, o perfil familiar passou a usar **Ideal • Dublado** e **Ideal • Legendado**. Os dois apareceram no seletor All do Desktop 5.1.33. Cada filtro exibiu só a edição de 3,43 GB de Dexter T02E03 com sua própria instrução de faixa. O perfil combinado foi removido após essa conferência. Na lista de instalados ficaram os dois novos addons, em 4K com áudio duplo. A conta e os demais addons foram preservados.
+
+Na primeira consulta direta da versão 0.6.0, com TorBox ativo, foram observadas as seguintes opções. Os números contam cartões. A marca provável identifica uma indicação do anúncio sem verificação da faixa.
+
+| Ficha | Dublado | Legendado |
+| --- | --- | --- |
+| Dexter T02E02 | 1 provável | 0 |
+| Dexter T02E03 | 1 | 1 |
+| Dexter T02E04 | 0 | 0 |
+| The Last of Us T01E01 e T01E02 | 1 provável por episódio | 0 |
+| Breaking Bad e Stranger Things T01E01 | 0 | 0 |
+| Sintel | 1 | 2 |
+| Matrix | 0 | 0 |
+| Interestelar e Toy Story | 2 prováveis por filme | 0 |
+| As Vantagens de Ser Invisível | 1 provável | 0 |
+
+A consulta dos dois perfis na VPS levou 195 ms para Dexter T02E03, 277 ms para T02E04, 262 ms para Matrix e 179 ms para Interestelar. Para Um Sonho de Liberdade, foram 1.635 ms na primeira consulta e 173 ms na repetição, sem opções. O grupo de continuidade de T02E02 e T02E03 coincidiu na opção dublada. T02E04 também ficou sem cartão do Ideal no Desktop. A reprodução automática não foi observada.
