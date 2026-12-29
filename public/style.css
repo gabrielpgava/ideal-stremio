@@ -11,11 +11,11 @@ h1,h2{letter-spacing:-.04em;line-height:1.12;margin:0}
 h1{font-size:clamp(1.8rem,5vw,2.4rem);margin-top:36px;text-shadow:0 1px 5px #000}h2{font-size:1.45rem}
 section{background:#0a1f2d;margin-top:16px}p,.url,footer{color:#b2c9d7;font-size:.93rem;margin:10px 0 20px}
 section>p:last-child,#manage p{margin-bottom:0}
-fieldset{padding:0;border:0;margin:0 0 14px;min-width:0}
+fieldset{padding:16px 0 0;border:0;border-top:1px solid var(--line);margin:20px 0 0;min-width:0}
 legend,#manage label{font-weight:650;margin-bottom:6px}
-fieldset label,.row{padding:11px 14px;min-height:48px;cursor:pointer}
-fieldset label{border:1px solid var(--line);border-radius:12px;margin-top:6px;background:#102a3a}
-fieldset label:has(:checked){border-color:var(--mint);background:#103938}
+legend{padding:0 12px 0 0}
+fieldset input{margin-top:10px}
+.row{cursor:pointer;min-height:48px}
 input{margin:0;accent-color:var(--mint);width:19px;height:19px}
 select,button,a,input:not([name]){font:inherit;padding:11px 14px;border-radius:10px;background:#122f40;color:inherit;border:1px solid #365568;min-width:0}
 select{margin-left:auto}.row{padding:8px 0}.actions{flex-wrap:wrap;gap:9px}
@@ -30,5 +30,5 @@ output{color:var(--mint);font-size:.9rem;display:block;margin-top:10px}
 strong{color:var(--gold);font-size:.87rem}strong[data-value=ready]{color:var(--mint)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 footer{text-align:center;font-size:.8rem;margin:18px 0}
-@media(max-width:500px){button{width:100%}header{background-position:57% center}h1{max-width:8ch}header p{max-width:19ch}}
+@media(max-width:500px){.actions a{flex:1 0 100%}button{width:100%}header{background-position:57% center}h1{max-width:8ch}header p{max-width:19ch}}
 #report{white-space:pre-line}details{margin:18px 0;padding:14px 0 0;border-top:1px solid var(--line)}summary{cursor:pointer;color:var(--mint)}#scan{margin-top:12px}

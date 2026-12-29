@@ -98,6 +98,7 @@ export function app(settings, request = fetch, {directory,owner}={}) {
       if (path === '/health') return send(200,{ok:true});
       if (path === '/style.css') return send(200,css,'text/css');
       if (path === '/configure.js') return send(200,js,'text/javascript');
+      if (path === '/configure' || path === '/configure/') return send(200,html,'text/html');
       if (!path.startsWith('/'+key+'/')) return missing();
       const tail = path.slice(key.length+1);
       if (tail==='/torbox') return send(200,box?box.status():{state:'disabled'});

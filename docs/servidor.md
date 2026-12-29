@@ -1,0 +1,120 @@
+# Ideal Stremio · Guia técnico
+
+[Documentação local do SDK do Stremio](README.md)
+
+Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Os dois addons usam o mesmo repositório, servidor e conta TorBox. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
+
+## Servidor nativo • 0.6.0
+
+Na VPS Debian, use `sh deploy/install.sh --native` como administrador na primeira instalação. Localmente, use `node scripts/setup.mjs --native` e `node src/server.mjs`. O assistente cria uma chave aleatória privada. Abra o caminho mostrado no seu domínio HTTPS ou em `http://127.0.0.1:7000`. Instale o Dublado e volte ao configurador para instalar o Legendado com a mesma resolução e preferência de áudio duplo. Mantenha os dois endereços privados.
+
+Cada addon fornece um catálogo de filmes. Depois de conferir os dois, remova apenas o antigo **Ideal • Dublados e legendados** para evitar resultados repetidos. A rota combinada continua disponível para quem preferir uma única instalação. Ambos vêm de resultados com ID IMDb, indicação de idioma, formato de filme e fontes ativas. O servidor guarda as listas por 30 minutos. Os filtros de resolução e áudio duplo valem também para as capas. A chave do TorBox é preservada.
+
+Cada catálogo inclui **Sintel (2010)**, do projeto [Durian da Blender Foundation](https://durian.blender.org/download/). Há links para as versões em português no YouTube e uma opção de [MP4 no Internet Archive](https://archive.org/details/Sintel) com a legenda em português do estúdio. As versões no YouTube são identificadas pelos respectivos publicadores. A faixa de legenda do MP4 pode exigir seleção no player. Nenhum vídeo é copiado para o servidor.
+
+### Como escolher o vídeo
+
+Um vídeo com duas faixas e legenda em português pode aparecer nos dois addons. No player, selecione português do Brasil para assistir dublado ou escolha o outro áudio indicado e ative a legenda em português. O Stremio decide qual faixa toca primeiro.
+
+Cada grupo tem até cinco opções do TorBox. Quando há várias, a primeira recebe **Sugestão**. A quantidade de pessoas compartilhando o arquivo ajuda na ordenação e fica fora do cartão do TorBox.
+
+- **Inglês** indica que os dados da faixa de áudio informam esse idioma.
+- **Inglês provável** é uma estimativa pelo nome do arquivo ou pelo idioma original da obra. **Dublado (provável)** indica que a fonte anuncia dublagem, ainda sem verificação da faixa.
+- **Áudio duplo provável** indica duas faixas anunciadas. O idioma ainda precisa ser verificado.
+- **Confira o áudio** aparece quando faltam pistas confiáveis. Abra o menu de áudio do Stremio para conferir as opções.
+- **Legenda em português** informa o idioma do texto. A fala pode estar em outro idioma.
+
+A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título em português e o idioma original. O Ideal consulta Knaben, The Pirate Bay via API Bay, YTS para filmes, EZTV para episódios e Nyaa via RSS. Com TorBox, o Ideal também consulta o [índice brasileiro](https://github.com/felipemarinho97/torrent-indexer) por IMDb e pesquisa episódios com áudio duplo no BitSearch. Apenas os metadados entram na busca. Um atalho de internet ou outro arquivo perigoso exclui o pacote inteiro. Uma falha em um índice não bloqueia os demais. A análise das faixas ocorre ao abrir um vídeo do TorBox ou a pedido do administrador. Na próxima consulta, as faixas identificadas têm prioridade sobre o nome do arquivo.
+
+No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, áudio duplo e transporte, sem guardar histórico familiar.
+
+### Disponibilidade e segurança
+
+Uma capa no catálogo não garante que uma cópia em cache esteja disponível. O servidor de produção usa o modo nativo, exige TorBox para os resultados dos índices e não entrega P2P diretamente. Sem o TorBox permanecem apenas as fontes independentes de teste. Entradas com extensão perigosa, listas ambíguas ou sem arquivo elegível são descartadas. Os formatos verificados no caminho TorBox são MKV, WebM, MP4 e M4V. Antes de servir o arquivo, o servidor exige uma faixa de vídeo no cabeçalho do contêiner. Uma extensão ou um cabeçalho válido por si só não elimina todo risco. Mantenha o cliente atualizado.
+
+### TorBox opcional em instalação nativa com systemd
+
+O administrador usa o link privado de configuração acrescido de `#torbox=SEGREDO`, substituindo SEGREDO pelo conteúdo de `/etc/ideal-stremio/owner`. Guarde o endereço completo em local seguro. O fragmento é uma credencial administrativa e não faz parte do manifesto. Para revogá-lo, substitua o arquivo por outro segredo aleatório com 40 dígitos hexadecimais, mantenha a permissão 0600 e reinicie o serviço. Use HTTPS. O TorBox requer uma [API key](https://torbox.app/settings) e um plano pago ativo. O campo só grava a chave, sem exibi-la novamente. A chave vale para todos os dispositivos e fica no arquivo privado `/var/lib/ideal-stremio/torbox.local.json`, com permissão 0600. A instalação padrão sem systemd funciona com os índices e sem gestão do TorBox.
+
+A [API do TorBox](https://api-docs.torbox.app/docs/torrents) recebe os hashes elegíveis para verificar o cache. A reprodução usa um endereço temporário e só adiciona ao TorBox um item já em cache quando o player solicita o link ou quando o administrador pede a análise de áudio. Quando não há uma opção validada, a lista pode ficar vazia. Em caso de falha ao iniciar, volte ao título e selecione outra opção. Nunca há troca silenciosa de HTTPS para P2P.
+
+Se o plano expirar ou houver erro da API, suspendemos a integração. Nova verificação na primeira busca elegível após 30 minutos para plano ou chave, 10 para limites e 2 para erro temporário. O prazo do provedor prevalece se for maior. O botão **Verificar agora** permite antecipar o teste após a renovação, respeitando o prazo obrigatório do provedor. A retomada requer conta paga válida e resposta correta do cache. A falta de um arquivo isolado não suspende a conta.
+
+### Atualização
+
+Na instalação por systemd, execute `sudo sh deploy/update.sh` a partir da nova revisão. O script valida o código, preserva as chaves e o proxy, guarda uma cópia em /opt e restaura a versão anterior se a verificação falhar. O servidor não faz pull automático do GitHub. O perfil já instalado continua consultando o mesmo endereço da VPS.
+
+### Faixas e reprodução nativa
+
+O Stremio é o player. O servidor consulta a estrutura do arquivo em cada novo link e encaminha o vídeo sob demanda com suporte a Range. O tráfego passa pela VPS, porque links da CDN podem conter a chave. Não há redirecionamento para o endereço privado da CDN ou gravação de vídeo em disco. Use apenas material que tenha autorização para acessar.
+
+Na administração, abra **Verificar faixas de áudio** e informe um ID IMDb, por exemplo tt33043892:2:3. A ação manual consulta até cinco opções em cache a 1080p e pode registrá-las na conta TorBox. A inspeção pede até 256 KiB no início e, para MP4 com metadados no fim, até 256 KiB adicionais. Falhas de leitura são tratadas como indisponibilidade. Os dados persistidos em tracks.local.json incluem um identificador derivado do arquivo e episódio e as línguas encontradas. Português sem região não confirma dublagem brasileira.
+
+IntroDB e SkipDB recebem o ID IMDb e os números de temporada e episódio para informar os tempos de resumo e abertura na descrição. Os marcadores são da comunidade, com atribuição a [IntroDB](https://api.introdb.app/open-data/) e [SkipDB](https://skipdb.tv/) sob ODbL 1.0. O addon não cria botões no player nativo.
+
+## Teste direto no GitHub
+
+Copie uma das URLs e cole na busca de addons do Stremio. Confirme a instalação, abra **Ideal • Teste de idiomas** no catálogo e selecione o trailer em um dos idiomas.
+
+| Perfil | URL do manifesto |
+| --- | --- |
+| Ambos | https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/manifest.json |
+| Dublado | https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/dub/manifest.json |
+| Legendado | https://raw.githubusercontent.com/gabrielpgava/ideal-stremio/main/leg/manifest.json |
+
+A demonstração é estática. Ela usa os links do canal Disney+ Brasil para o teaser [dublado](https://www.youtube.com/watch?v=TkmbIPyNSFQ) e [legendado](https://www.youtube.com/watch?v=QUTRrn8G_bc). Em clientes sem suporte ao YouTube, escolha **Navegador**. O **Teste MP4** é um vídeo próprio de oito segundos sem som que verifica a reprodução direta. Nenhuma URL de provedor pessoal faz parte da demonstração.
+
+## Modo opcional com manifestos externos
+
+Quando configurado nesse modo, o servidor consulta por ID do IMDb ou TMDB as fontes que você adicionar. O catálogo e a busca podem continuar com o Cinemeta. Apenas use provedores de confiança e material autorizado. O servidor repassa referências de reprodução ao player e não baixa nem armazena os vídeos. Resultados P2P estão identificados e dependem do suporte do cliente.
+
+### No computador
+
+Use Node.js 20.19 ou mais recente (preferencialmente 24). Não há pacotes npm externos.
+
+```sh
+git clone https://github.com/gabrielpgava/ideal-stremio.git
+cd ideal-stremio
+node scripts/setup.mjs
+node src/server.mjs
+```
+
+Informe uma URL HTTPS de manifesto por linha e termine com Enter em branco. O assistente mostra um endereço local privado. Abra-o no mesmo computador e escolha a resolução máxima e a preferência de áudio duplo. Use **Copiar link** para instalar. Para TVs e outros dispositivos use HTTPS com domínio acessível a eles.
+
+- A chave no caminho dá acesso ao addon. Mantenha os links gerados e o arquivo `config.local.json` privados. Para trocar as fontes, edite a lista `providers` nesse arquivo e reinicie o serviço. Para revogar links, troque `key` por um valor aleatório novo e reinstale.
+- O filtro usa nome, descrição e nome do arquivo. Identificações incorretas na origem podem aparecer nos resultados. A marcação “Legendado” não verifica as legendas nem força a faixa do player. O filtro oculta idiomas desconhecidos, mantém resoluções desconhecidas identificadas e exibe até cinco entradas diretas por grupo.
+- Cada instalação consulta somente manifestos fixados no servidor. Não há proxy aberto nem cadastro de destinos pelo navegador. A chave do addon não deve ser enviada para terceiros. Desative ou filtre logs de caminhos completos no proxy.
+
+### Em uma VPS Debian 13 com systemd
+
+Confirme que a porta local 7000 está livre. Instale os pacotes `nodejs`, `curl` e `iproute2` do Debian se necessário. A partir de uma cópia revisada deste projeto, execute `sudo sh deploy/install.sh`. O instalador verifica os testes antes de copiar os arquivos, solicita os provedores se necessário e preserva instalações existentes. A configuração fica em `/etc/ideal-stremio/config.local.json` e o serviço recebe uma cópia do systemd.
+
+Aponte um domínio para a VPS e configure o proxy HTTPS existente para `127.0.0.1:7000`. O exemplo em `deploy/Caddyfile.example` mostra o bloco para o Caddy. Preserve as demais configurações do servidor. Troque somente a parte `http://127.0.0.1:7000` do endereço de configuração pelo domínio HTTPS e abra-o.
+
+```sh
+systemctl status ideal-stremio
+curl -fsS http://127.0.0.1:7000/health
+```
+
+### Em Docker
+
+Gere a configuração antes e monte-a somente para leitura com permissão para o usuário do container. O Dockerfile não inclui configurações privadas. Configure o proxy para a porta interna 7000.
+
+```sh
+docker build -t ideal-stremio .
+docker run -d --name ideal-stremio --restart unless-stopped \
+  --user "$(id -u):$(id -g)" -p 127.0.0.1:7000:7000 \
+  -v "$PWD/config.local.json:/app/config.local.json:ro" ideal-stremio
+```
+
+## Verificação local
+
+`node --test` verifica a separação, os perfis estáticos, os IDs de episódios, o isolamento de falhas, as consultas simultâneas e as rotas reais com provedores simulados. `node scripts/demo.mjs` regenera os JSON públicos de forma determinística. Protocolo de referência em [Stremio Addon SDK](https://stremio.github.io/stremio-addon-sdk/protocol.html).
+
+A versão inicial usa um único destino de reprodução por resultado e ignora entradas com cabeçalhos de proxy privados. O controle de idioma classifica as versões sinalizadas pelo provedor. Ele não substitui a seleção de faixa em um arquivo com múltiplos áudios.
+
+### Carregamento das fichas
+
+Na VPS, o Ideal confere as capas dos próprios catálogos em lotes de até 24 arquivos. Reutiliza essa consulta por dois minutos e confere o arquivo de novo ao abrir a ficha. A pesquisa detalhada começa pelos dois primeiros filmes de cada catálogo ou pelos quatro primeiros de cada busca. Uma fila de até oito títulos dá prioridade ao próximo episódio da mesma temporada quando há uma primeira resposta de vídeo. A antecipação consulta apenas metadados públicos. Não registra itens no TorBox nem lê o histórico da família.
+
+Os dois addons compartilham o índice em memória. Os resultados duram dez minutos. Ao renovar, o Ideal pode usar a lista anterior por até uma hora, sujeita a uma nova consulta de disponibilidade. Uma resposta sem opções permite nova pesquisa após 30 segundos, no próximo pedido. Credenciais, tickets e vídeos ficam fora desse índice. Os pedidos de catálogo não trazem a lista Continuar assistindo ou a ordem das buscas de outros addons.

@@ -74,6 +74,9 @@ test('Configurações, CORS, limites de rota e falha isolada de provedor',async 
   assert.equal((await fetch(base+'/health')).status,200);
   assert.equal((await fetch(base+'/config.local.json')).status,404);
   assert.equal((await fetch(base+'/wrong/dub/1080/dual/manifest.json')).status,404);
+  const entry=await fetch(base+'/configure');
+  assert.equal(entry.status,200);
+  assert.ok(!(await entry.text()).includes(key));
   assert.equal((await fetch(p+'configure')).status,200);
   assert.equal((await fetch(p+'manifest.json',{method:'OPTIONS'})).status,204);
   const m=await fetch(p+'manifest.json');

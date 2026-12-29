@@ -7,6 +7,47 @@
 <body><main>
 <header><div><img src="/ideal.png" alt="" width="38" height="38">Ideal Stremio</div>
 <h1>Cinema em casa</h1><p>O mesmo filme, do jeito que cada um gosta.</p></header>
+<section id="access" hidden>
+<h2>Abrir configuração</h2>
+<p>Cole o link privado de qualquer addon Ideal ou a chave de instalação fornecida pelo administrador. A chave do TorBox é diferente.</p>
+<form id="login">
+<label class="url">Link ou chave do Ideal<input type="password" id="access-key" required autocomplete="off" spellcheck="false"></label>
+<button class="primary">Continuar</button>
+<output id="error" role="alert"></output>
+</form>
+</section>
+<section id="install" hidden>
+<h2>Instalar pelo Stremio Web</h2>
+<p>Cada botão abre uma nova aba. Confirme a instalação e volte aqui para instalar o outro addon. Os links são privados.</p>
+<form id="preferences">
+<label class="row">Resolução máxima
+<select name="max"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select></label>
+<label class="row"><input name="dual" type="checkbox" checked> Incluir versões com áudio duplo</label>
+</form>
+<fieldset id="dub"><legend>Ideal • Dublado</legend>
+<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar Dublado</a>
+<a class="app" aria-label="Abrir Dublado no aplicativo">Abrir no app</a>
+<button type="button" aria-label="Copiar link do Dublado">Copiar link</button></div>
+<input type="text" aria-label="Link privado do Dublado" readonly spellcheck="false">
+<output aria-live="polite"></output>
+</fieldset>
+<fieldset id="leg"><legend>Ideal • Legendado</legend>
+<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar Legendado</a>
+<a class="app" aria-label="Abrir Legendado no aplicativo">Abrir no app</a>
+<button type="button" aria-label="Copiar link do Legendado">Copiar link</button></div>
+<input type="text" aria-label="Link privado do Legendado" readonly spellcheck="false">
+<output aria-live="polite"></output>
+</fieldset>
+<details><summary>Perfil antigo com os dois idiomas</summary>
+<fieldset id="todos"><legend>Ideal • perfil combinado</legend>
+<div class="actions"><a class="primary" target="_blank" rel="noopener noreferrer">Instalar perfil combinado</a>
+<a class="app" aria-label="Abrir perfil combinado no aplicativo">Abrir no app</a>
+<button type="button" aria-label="Copiar link do perfil combinado">Copiar link</button></div>
+<input type="text" aria-label="Link privado do perfil combinado" readonly spellcheck="false">
+<output aria-live="polite"></output>
+</fieldset>
+</details>
+</section>
 <section id="torbox" hidden>
 <div class="heading"><h2>TorBox</h2><strong id="state">Consultando</strong></div>
 <p id="detail" role="status"></p>
@@ -25,24 +66,6 @@
 </details>
 <p>A chave fica na VPS. Vale para todos os perfis instalados. Guarde este link de administração só para você.</p>
 </div>
-</section>
-<section>
-<h2>Instale os dois addons</h2>
-<p>Instale o Dublado primeiro. Depois, volte aqui e instale o Legendado. Na ficha do filme ou da série, escolha o idioma no filtro de addons. Os dois usam a mesma conta TorBox.</p>
-<form>
-<fieldset><legend>Idioma</legend>
-<label><input name="mode" type="radio" value="dub" checked> Ideal • Dublado</label>
-<label><input name="mode" type="radio" value="leg"> Ideal • Legendado</label>
-<label><input name="mode" type="radio" value="todos"> Perfil antigo com os dois idiomas juntos</label>
-</fieldset>
-<label class="row">Resolução máxima
-<select name="max"><option value="480">480p</option><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select></label>
-<label class="row"><input name="dual" type="checkbox" checked> Incluir versões com áudio duplo</label>
-<p>Se usava o perfil antigo, remova-o depois de conferir os dois novos. “Provável” indica que o idioma ainda não foi confirmado. Se houver mais de um áudio, escolha a faixa no Stremio.</p>
-</form>
-<div class="actions"><a id="open" class="primary">Instalar no Stremio</a><button type="button" id="copy">Copiar link</button></div>
-<label class="url">Link privado do manifesto<input type="text" id="link" readonly spellcheck="false"></label>
-<output id="status" aria-live="polite"></output>
 </section>
 <footer>Ideal Stremio · 0.6.0</footer>
 </main></body></html>

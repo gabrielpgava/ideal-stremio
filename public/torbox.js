@@ -1,4 +1,5 @@
 (()=>{
+  if (location.pathname.split('/')[1]==='configure') return;
   const el=id=>document.getElementById(id);
   const names=new Intl.DisplayNames('pt-BR',{type:'language',fallback:'none'});
   const languages=codes=>[...new Set(codes.map(c=>names.of(c)||'sem identificação'))].join(', ');
