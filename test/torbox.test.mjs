@@ -220,3 +220,31 @@ test('Catálogo valida lotes de filmes sem cadastrar itens e não reaproveita a 
   assert.equal((await list()).size,0);
   assert.equal(c.calls.length,3);
 });
+
+test('A ficha deduplica antes de consultar 96 candidatos, descarta pacotes inseguros e invalida lotes na pausa',async t=>{
+  const c=setup(t);
+  const ids=Array.from({length:97},(_,i)=>(i+1).toString(16).padStart(40,'0'));
+  const batches=[];
+  const request=c.request;
+  let interrupt=false;
+  c.request=async(u,opts)=>{
+    if(!u.pathname.endsWith('checkcached')||u.searchParams.get('list_files')!=='true')return request(u,opts);
+    const group=u.searchParams.get('hash').split(',');
+    batches.push(group.length);
+    if(interrupt&&group.includes(ids[25]))return Response.json({success:false,error:'RATE_LIMITED'},{status:429});
+    return ok(group.map(h=>({hash:h,files:[{name:'Filme.mkv'},...(h===ids[24]?[{name:'aviso.url'}]:[])]})));
+  };
+  const box=torBox(c);
+  await box.configure('save',key);
+  const query=()=>box.inspect(['inválido',ids[0],...ids],'tt1234567');
+  const lists=await Promise.all([query(),query()]);
+  for(const files of lists){
+    assert.equal(files.size,95);
+    assert.ok(files.has(ids[95])&&!files.has(ids[24])&&!files.has(ids[96]));
+  }
+  assert.deepEqual(batches,[24,24,24,24]);
+  interrupt=true;
+  assert.equal((await query()).size,0);
+  assert.equal(box.status().state,'paused');
+  assert.deepEqual(batches,[24,24,24,24,24,24]);
+});

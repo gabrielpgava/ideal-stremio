@@ -157,17 +157,26 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const result=await sharedQuery(ids,false).catch(()=>new Set());
     return verifiedUntil>clock()?result:new Set();
   }
-  async function inspect(hashes,id='',strict=false) {
+  async function inspectBatches(ids,id='') {
     const found=new Map();
-    const ids=[...new Set(hashes)].slice(0,24);
+    const rev=revision;
     if(!ids.length||!await verify()) return found;
     try {
-      for(const item of await sharedQuery(ids,true)){
-        const file=episodeFile(item.files,id,strict);
-        if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
+      for(let i=0;i<ids.length;i+=24){
+        guard(rev);
+        if(verifiedUntil<=clock())return new Map();
+        for(const item of await sharedQuery(ids.slice(i,i+24),true)){
+          const file=episodeFile(item.files,id);
+          if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
+        }
       }
+      guard(rev);
     } catch {return new Map();}
-    return found;
+    return verifiedUntil>clock()?found:new Map();
+  }
+  function inspect(hashes,id) {
+    const ids=[...new Set(hashes)].filter(h=>/^[0-9a-f]{40}$/.test(h)&&h!==emptyHash);
+    return inspectBatches(ids.slice(0,96),id);
   }
   const catalogCache=new Map();
   async function catalogFiles(kind,hashes) {
@@ -176,12 +185,8 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const saved=catalogCache.get(kind);
     if(saved?.rev===rev&&saved.signature===signature&&saved.until>clock()&&verifiedUntil>clock())
       return saved.files;
-    const files=new Map();
-    for(let i=0;i<ids.length;i+=24){
-      const batch=await inspect(ids.slice(i,i+24));
-      if(revision!==rev||verifiedUntil<=clock())return new Map();
-      for(const [hash,file] of batch)files.set(hash,file);
-    }
+    const files=await inspectBatches(ids);
+    if(revision!==rev||verifiedUntil<=clock())return new Map();
     catalogCache.set(kind,{rev,signature,files,until:clock()+2*minute});
     return files;
   }
