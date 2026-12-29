@@ -1,6 +1,17 @@
+import {readFileSync} from 'node:fs';
 import {readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {catalogCache} from './catalog-cache.mjs';
+
+export const version='0.6.0';
+function release(){
+  try{
+    const text=readFileSync(new URL('./.release',import.meta.url),'utf8').trim();
+    const [,sha,seconds]=/^(local|[a-f0-9]{40}) (\d{10})$/.exec(text);
+    return {sha:sha.slice(0,8),date:new Date(Number(seconds)*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+' (Brasília)'};
+  }catch{return {sha:'local',date:'Sem registro'};}
+}
+const installed=release();
 
 export function catalogStatus(directory){
   const disk=catalogCache(directory),root=join(directory,'catalog-v1');
@@ -41,7 +52,10 @@ export function catalogStatus(directory){
 <div><dt>${ready?'Última hora':'Desde o início da medição'}</dt><dd>${fmt(rate)}</dd></div>
 <div><dt>Tempo por 1.000 fichas</dt><dd>${ready&&rate?fmt(Math.ceil(1000/rate))+' h':'—'}</dd></div></dl>
 <p>${ready?'':'A estimativa começa após uma hora de medição. '}A fila geral inclui repetições e buscas sem resultado. Os populares também têm uma fila separada. O catálogo é descoberto por páginas e o total ainda é desconhecido.</p></section>
-<p>Atualizado em ${time} (Brasília) · Atualização automática a cada minuto</p>
+<section><h2>Servidor</h2>
+<p>Versão instalada <strong>${version} · ${installed.sha}</strong><br>
+Última atualização <strong>${installed.date}</strong></p></section>
+<p>Painel atualizado em ${time} (Brasília) · Atualização automática a cada minuto</p>
 </main></body></html>`;
   }
   return ()=>{

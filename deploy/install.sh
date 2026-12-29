@@ -32,8 +32,10 @@ fi
 install -d -m 0755 "$app" "$app/src" "$app/public"
 install -m0644 src/*.mjs "$app/src/"
 install -m0644 public/* "$app/public/"
+registrar_versao "$app/src"
 instalar_unidade "$unit"
 systemctl daemon-reload
 systemctl enable --now ideal-stremio.service
 verificar_servico
+instalar_timer
 printf '\nIdeal ativo em 127.0.0.1:7000.\n'

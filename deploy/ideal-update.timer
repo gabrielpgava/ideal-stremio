@@ -1,0 +1,10 @@
+[Unit]
+Description=Procurar atualizações do Ideal Stremio
+
+[Timer]
+OnActiveSec=10min
+OnUnitInactiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

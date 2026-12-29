@@ -30,7 +30,15 @@ O instalador guarda só o nome do domínio em `/etc/ideal-stremio/domain`. A pá
 
 **Se o HTTPS falhar**, confira DNS e portas. O script desfaz o bloco que acrescentou ao Caddyfile e mantém o Ideal instalado. Corrija o problema e repita o comando. Verifique o serviço local com `curl -fsS http://127.0.0.1:7000/health`.
 
-Para atualizar, repita a linha entre sessões de reprodução. A atualização reinicia o Ideal e preserva os links, `/etc/ideal-stremio`, `/var/lib/ideal-stremio` e os demais sites do proxy. Uma instalação incompleta ou um serviço parado interrompe o comando. Confira `systemctl status ideal-stremio` e os caminhos indicados antes de tentar de novo. O comando não altera DNS nem firewall.
+### Atualizações automáticas
+
+A instalação via systemd ativa `ideal-update.timer`. Ele consulta a `main` oficial dez minutos após a ativação e depois a cada hora, com até cinco minutos de variação. Quem usa uma versão personalizada deve desativar o timer para evitar que o código local seja substituído. Use `sudo systemctl disable --now ideal-update.timer` para desativar e `sudo systemctl enable --now ideal-update.timer` para reativar.
+
+O atualizador fixa a revisão e compara `src` e `public`. Se houver mudanças, executa os testes com usuário temporário, sem rede externa e sem acesso às credenciais. A atualização espera as transmissões do Ideal terminarem e respeita duas horas após a última conexão com um ticket válido. Se houver uso, tenta novamente no próximo ciclo.
+
+O serviço guarda a versão anterior em `/opt`, confere a saúde local, os manifestos e o HTTPS do domínio configurado. Se falhar, restaura a versão anterior. A página `/status` mostra a versão, o início do identificador do commit e a data da instalação em horário de Brasília. Use `systemctl list-timers ideal-update.timer` e `journalctl -u ideal-update.service -n 20` para conferir a execução.
+
+O aplicativo atualizado recebe acesso normal às credenciais do Ideal. Ative essa opção apenas se confiar na manutenção da `main`. O atualizador local, o Node e as unidades do sistema ficam fora da troca automática. Para atualizar esses componentes, repita a linha entre sessões de reprodução. Esse comando também reativa o timer. Na primeira migração, a versão antiga permite verificar apenas as conexões abertas com `ss` (pacote iproute2). A atualização reinicia o Ideal e preserva os links, `/etc/ideal-stremio`, `/var/lib/ideal-stremio` e os demais sites do proxy. Uma instalação incompleta ou um serviço parado interrompe o comando. Confira `systemctl status ideal-stremio` e os caminhos indicados antes de tentar de novo. O comando não altera DNS nem firewall.
 
 Para instalar a partir de uma cópia local revisada, use `sudo sh deploy/install.sh --native`. Para desenvolvimento local, execute `node scripts/setup.mjs --native` e `node src/server.mjs`. Guarde o caminho privado mostrado pelo assistente.
 

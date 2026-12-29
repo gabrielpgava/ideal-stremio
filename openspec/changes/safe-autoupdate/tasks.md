@@ -1,0 +1,1 @@
+- [ ] 1.1 Implementar, testar a reversão em isolamento e validar o timer e o painel em produção.

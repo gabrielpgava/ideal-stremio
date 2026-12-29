@@ -1,0 +1,14 @@
+[Unit]
+Description=Atualizar o Ideal Stremio quando livre
+After=network-online.target ideal-stremio.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/ideal-stremio/update/install.sh --auto
+TimeoutStartSec=15min
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+Nice=10

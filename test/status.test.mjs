@@ -27,6 +27,13 @@ test('Status público agrega séries, ignora repetições e não expõe fichas o
   const html=await res.text();
   assert.match(html,/Filmes<\/dt><dd>1.*Séries<\/dt><dd>1.*Episódios<\/dt><dd>2/s);
   assert.match(html,/500 h/);
+  assert.match(html,/Versão instalada .*0\.6\.0/);
+  assert.match(html,/Última atualização/);
+  const reserve=headers=>fetch(new URL('/internal/update',url),{method:'POST',headers});
+  assert.equal((await reserve({})).status,404);
+  assert.equal((await reserve({'x-ideal-owner':key,'x-forwarded-for':'127.0.0.1'})).status,404);
+  assert.equal((await reserve({'x-ideal-owner':key})).status,200);
+  assert.equal((await fetch(new URL('/play/'+'f'.repeat(48),url))).status,503);
   assert.doesNotMatch(html,/tt123|a{40}|b{48}|infoHash/);
   assert.equal((await fetch(url+'/',{method:'HEAD'})).status,200);
   assert.equal((await fetch(url,{method:'POST'})).status,405);

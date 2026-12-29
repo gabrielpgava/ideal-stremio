@@ -1,4 +1,4 @@
-import {catalogStatus} from './status.mjs';
+import {catalogStatus,version} from './status.mjs';
 import {pipeline} from 'node:stream/promises';
 import {popularService} from './popular.mjs';
 import {segmentService,withChapters} from './segments.mjs';
@@ -35,7 +35,7 @@ async function readJSON(req) {
 export function app(settings, request = fetch, {directory,owner,popular=false}={}) {
   const {key,providers,native} = validateSettings(settings);
   const segments=segmentService(request);
-  let worker,status;
+  let worker,status,playing=0,protectedUntil=0,updatingUntil=0;
   function runtime(box) {
     const shelf=native?shelves(request,feature,box):null;
     const getStreams = native ? nativeResolver(request,box,shelf,key=>worker?.read(key)) : resolver(providers,request);
@@ -95,6 +95,14 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
       if(!/^[a-z0-9.-]+(:[0-9]{1,5})?$/i.test(host)) return missing();
       const local=/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
       const origin=(local?'http://':'https://')+host;
+      // Reserva curta para a troca. A decisão e o bloqueio de novos tickets são síncronos.
+      if(path==='/internal/update'&&req.method==='POST'){
+        if(!owner||!local||req.socket.remoteAddress!=='127.0.0.1'||req.headers['x-forwarded-for']||
+           req.headers.origin||req.headers['x-ideal-owner']!==owner)return missing();
+        if(playing||protectedUntil>Date.now())return send(409,{busy:true});
+        updatingUntil=Date.now()+30000;
+        return send(200,{idle:true});
+      }
       if (native && ['/configure','/configure/'].includes(path) && ['GET','HEAD'].includes(req.method)) {
         const id=randomUUID();
         res.writeHead(302,{Location:'/'+id+'/configure'+(primary.box?'#torbox='+admin(id):'')});
@@ -155,6 +163,15 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
       if(play && box) {
         res.setHeader('Access-Control-Allow-Origin','*');
         if(req.method==='OPTIONS') {res.writeHead(204);return res.end();}
+        if(updatingUntil>Date.now())return send(503,{error:'Atualizando o Ideal'});
+        if(box.episode(play[1])){
+          playing++;
+          res.once('close',()=>{
+            playing--;
+            // A pausa e o buffer podem fechar a conexão durante a validade do ticket.
+            protectedUntil=Date.now()+2*60*60*1000;
+          });
+        }
         const abort=new AbortController();
         res.once('close',()=>abort.abort());
         const file=await box.media(play[1],req.headers.range,req.method,abort.signal);
@@ -190,7 +207,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
         const m = manifest(mode,ceiling);
         if(uuid)m.id+='.'+uuid;
         if (native) {
-          m.version='0.6.0';
+          m.version=version;
           m.logo=origin+'/ideal.png';
           m.background=origin+'/cinema.jpg';
           m.resources=['catalog',{name:'stream',types:['movie','series'],idPrefixes:['tt']}];

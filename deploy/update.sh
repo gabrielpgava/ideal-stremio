@@ -3,43 +3,92 @@
 set -eu
 umask 077
 [ "$(id -u)" = 0 ] || exit 1
-cd "$(dirname "$0")/.."
+auto=false
+if [ "${1:-}" = --auto ]; then auto=true; else cd "$(dirname "$0")/.."; fi
 app=/opt/ideal-stremio
 cfg=/etc/ideal-stremio
 unit=/etc/systemd/system/ideal-stremio.service
 test -f "$app/src/server.mjs" && test -f "$unit" && test -f "$cfg/config.local.json" || exit 1
 systemctl is-active --quiet ideal-stremio
-. ./deploy/runtime.sh
-echo 'Verificando o código do Ideal.'
-"$node" --test --test-concurrency=1 --test-reporter=dot
-"$node" --check public/torbox.js
-"$node" --input-type=module -e '
-  import {validateSettings} from "./src/providers.mjs";
-  import {readFileSync} from "node:fs";
-  try{validateSettings(JSON.parse(readFileSync("/etc/ideal-stremio/config.local.json")))}catch{process.exit(1)}'
-if [ ! -e "$cfg/owner" ]; then
-  "$node" -p "require('node:crypto').randomBytes(20).toString('hex')" > "$cfg/owner"
+if "$auto"; then
+  . "$app/update/runtime.sh"
+  if [ -f "$app/src/.release" ]; then cp "$app/src/.release" src/.release; fi
+  if diff -qr src "$app/src" >/dev/null && diff -qr public "$app/public" >/dev/null; then
+    printf '%s\n' "$IDEAL_REVISION" > "$app/update/checked"
+    echo 'Nenhuma mudança no aplicativo.'
+    exit 0
+  fi
+  test -f test/status.test.mjs && test -f src/status.mjs || exit 1
+  systemd-run --quiet --wait --collect --working-directory="$PWD" \
+    -p DynamicUser=yes -p PrivateNetwork=yes -p PrivateTmp=yes -p ProtectHome=yes \
+    -p NoNewPrivileges=yes -p MemoryMax=256M -p RuntimeMaxSec=300 \
+    -p InaccessiblePaths="/etc/ideal-stremio /var/lib/ideal-stremio" \
+    "$node" --test --test-concurrency=1 --test-reporter=dot
+else
+  . ./deploy/runtime.sh
+  echo 'Verificando o código do Ideal.'
+  "$node" --test --test-concurrency=1 --test-reporter=dot
+  "$node" --check public/torbox.js
+  "$node" --input-type=module -e '
+    import {validateSettings} from "./src/providers.mjs";
+    import {readFileSync} from "node:fs";
+    try{validateSettings(JSON.parse(readFileSync("/etc/ideal-stremio/config.local.json")))}catch{process.exit(1)}'
+  if [ ! -e "$cfg/owner" ]; then
+    "$node" -p "require('node:crypto').randomBytes(20).toString('hex')" > "$cfg/owner"
+  fi
 fi
 grep -Eq '^[a-f0-9]{40}$' "$cfg/owner"
+# Prepara todos os arquivos antes da reserva. A cópia anterior inclui a data original.
+stage=$(mktemp -d /opt/ideal-stage.XXXXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+install -d -m0755 "$stage/src" "$stage/public"
+install -m0644 src/*.mjs "$stage/src/"
+install -m0644 public/* "$stage/public/"
+registrar_versao "$stage/src"
+if [ ! -f "$app/src/.release" ] && ! "$auto"; then
+  # Migração de instalações anteriores ao controle de reprodução.
+  connections=$(ss -Htn state established '( sport = :7000 )')
+  [ -z "$connections" ] || { echo 'Conexão ativa. Tente atualizar mais tarde.'; exit 1; }
+else
+  code=$(printf 'X-Ideal-Owner: %s\n' "$(cat "$cfg/owner")" |
+    curl -qsS --noproxy '*' -H @- -X POST --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:7000/internal/update)
+  if [ "$code" = 409 ]; then
+    echo 'Atualização adiada por reprodução ativa ou recente.'
+    if "$auto"; then exit 0; else exit 1; fi
+  fi
+  test "$code" = 200
+fi
 backup=$(mktemp -d /opt/ideal-backup.XXXXXXXX)
 cp -a "$app/src" "$app/public" "$unit" "$backup/"
 echo "Backup $backup"
 restore() {
   trap - EXIT HUP INT TERM
   echo 'Restaurando a versão anterior.'
-  cp -a "$backup/src/." "$app/src/"
-  cp -a "$backup/public/." "$app/public/"
-  cp -a "$backup/ideal-stremio.service" "$unit"
-  systemctl daemon-reload
+  for dir in src public; do
+    if [ -d "$stage/old-$dir" ]; then
+      if [ -d "$app/$dir" ]; then mv "$app/$dir" "$stage/failed-$dir"; fi
+      mv "$stage/old-$dir" "$app/$dir"
+    fi
+  done
+  if ! "$auto"; then
+    cp -a "$backup/ideal-stremio.service" "$unit"
+    systemctl daemon-reload
+  fi
   systemctl restart ideal-stremio
+  verificar_servico
+  if "$auto"; then rm -rf -- "$backup"; fi
+  rm -rf -- "$stage"
   exit 1
 }
 trap restore EXIT HUP INT TERM
-install -m0644 src/*.mjs "$app/src/"
-install -m0644 public/* "$app/public/"
-rm -f "$app/public/watch.js" "$app/public/watch.html"
-instalar_unidade "$unit"
-systemctl daemon-reload
+for dir in src public; do
+  mv "$app/$dir" "$stage/old-$dir"
+  mv "$stage/$dir" "$app/$dir"
+done
+if ! "$auto"; then
+  instalar_unidade "$unit"
+  systemctl daemon-reload
+fi
 systemctl restart ideal-stremio
 verificar_servico
 "$node" --input-type=module -e '
@@ -49,7 +98,7 @@ verificar_servico
   const get=async p=>(await fetch(base+p,{signal:AbortSignal.timeout(5000)})).json();
   const manifest=await get("/todos/1080/dual/manifest.json");
   if(native) {
-    if(manifest.version!=="0.6.0" || (await get("/torbox")).state==="disabled") process.exit(1);
+    if(!/^\d+\.\d+\.\d+$/.test(manifest.version) || (await get("/torbox")).state==="disabled") process.exit(1);
     for(const [mode,id] of [["dub","ideal-open"],["leg","ideal-leg"]]) {
       const m=await get("/"+mode+"/2160/dual/manifest.json");
       if(m.id!=="com.idealopposite.stremio."+mode || m.version!==manifest.version ||
@@ -57,4 +106,21 @@ verificar_servico
     }
   }
   console.log(" OK",manifest.version);'
+if [ -f "$cfg/domain" ]; then
+  domain=$(cat "$cfg/domain")
+  printf '%s' "$domain" | grep -Eq '^([a-z0-9-]+\.)+[a-z]{2,63}$'
+  curl -qfsS --max-time 12 --noproxy '*' "https://$domain/status" | grep -Fq "$(cut -d" " -f1 "$app/src/.release" | cut -c1-8)"
+fi
 trap - EXIT HUP INT TERM
+rm -rf -- "$stage"
+if "$auto"; then
+  # Conservar apenas o backup automático mais recente. Os manuais ficam intactos.
+  rm -f "$app/update/checked"
+  previous=$(cat "$app/update/previous" 2>/dev/null || true)
+  echo "$backup" > "$app/update/previous"
+  if printf '%s' "$previous" | grep -Eq '^/opt/ideal-backup\.[a-zA-Z0-9]{8}$' && [ "$previous" != "$backup" ]; then
+    rm -rf -- "$previous"
+  fi
+else
+  instalar_timer
+fi

@@ -44,3 +44,18 @@ verificar_servico() {
   fi
   systemctl is-active --quiet ideal-stremio
 }
+
+registrar_versao() {
+  printf '%s %s\n' "${IDEAL_REVISION:-local}" "$(date +%s)" > "$1/.release"
+  chmod 644 "$1/.release"
+}
+
+instalar_timer() {
+  install -d -m 0700 "$app/update"
+  rm -f "$app/update/checked"
+  install -m0600 install.sh deploy/update.sh deploy/runtime.sh "$app/update/"
+  install -m0644 deploy/ideal-update.service deploy/ideal-update.timer /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now ideal-update.timer
+  echo 'Atualizações automáticas ativadas. Para desativar, execute systemctl disable --now ideal-update.timer'
+}

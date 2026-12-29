@@ -134,6 +134,9 @@ test('Apenas o par de fichas inicia a análise. A abertura seguinte usa duas fai
   assert.ok(body.streams.every(x=>x.name.includes('Legendado')&&!x.name.includes('provável')&&x.url.startsWith(origin+'/play/')));
   assert.doesNotMatch(JSON.stringify(body),/infoHash|tb-cdn|magnet|only-mock/);
   assert.deepEqual((await (await get('dub')).json()).streams,[]);
+  await fetch(body.streams[0].url,{method:'HEAD'});
+  const reservation=await fetch(origin+'/internal/update',{method:'POST',headers:{'x-ideal-owner':'b'.repeat(40)}});
+  assert.equal(reservation.status,409);
 });
 
 test('Análise manual e automática usam a mesma cota e preservam o acesso a dados salvos',async t=>{
