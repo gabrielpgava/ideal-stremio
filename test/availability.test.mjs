@@ -39,7 +39,7 @@ function resolver(popular) {
     if(u.hostname==='apibay.org'){
       const q=u.searchParams.get('q');
       state.queries.push(q);
-      return Response.json(q==='Jardim Legendado'?[{name:'Jardim 2025 Legendado 1080p',
+      return Response.json(!state.empty&&q==='Jardim Legendado'?[{name:'Jardim 2025 Legendado 1080p',
         info_hash:hash,category:201,imdb:'0',seeders:5}]:[]);
     }
     throw Error('offline');
@@ -119,4 +119,32 @@ test('A primeira abertura recupera uma ficha antiga sem arquivo disponível',asy
   const results=await Promise.all([get(),get()]);
   assert.deepEqual(results.map(x=>x.length),[1,1]);
   assert.equal(s.lookups.length,1);
+});
+
+test('A primeira abertura refaz uma pré-carga vazia sem esperar o prazo do cache',async()=>{
+  const s=resolver();
+  s.empty=true;
+  await s.resolve.warm(['tt1000001'],1);
+  s.empty=false;
+  const streams=await s.resolve('movie','tt1000001',{...options,mode:'leg'});
+  assert.equal(streams.length,1);
+  assert.equal(s.lookups.length,2);
+});
+
+test('Filme e episódio consultam o índice brasileiro enquanto o título está pendente',async()=>{
+  for(const id of ['tt1000001','tt1000002:2:3']){
+    let release;
+    const wait=new Promise(resolve=>{release=resolve});
+    const calls=[];
+    const resolve=nativeResolver(async u=>{
+      if(u.hostname==='torrent-indexer.darklyn.org')calls.push(u.searchParams.get('q'));
+      if(u.hostname==='v3.sg.media-imdb.com')await wait;
+      throw Error('offline');
+    },{inspect:async()=>new Map()});
+    const work=resolve(id.includes(':')?'series':'movie',id,options);
+    await new Promise(r=>setImmediate(r));
+    assert.deepEqual(calls,[id.split(':')[0]]);
+    release();
+    await assert.rejects(work,/offline/);
+  }
 });

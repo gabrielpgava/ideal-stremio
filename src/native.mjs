@@ -1,6 +1,6 @@
 // Native provider: keep all discovery independent of other Stremio addons.
 import { classify,selectStreams,eligible,selectedQuality } from './filter.mjs';
-import {checkedStream,get,localized,indexes,sintelPT,matches,airedEpisodes} from './indexes.mjs';
+import {brazilianIndex,checkedStream,get,localized,indexes,sintelPT,matches,airedEpisodes} from './indexes.mjs';
 import {episodeMatch,filename} from './episodes.mjs';
 export {matches} from './indexes.mjs';
 
@@ -79,10 +79,15 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
     };
   }
   async function fetchBatches(type,id) {
-    const share=torbox&&type==='series'?shared(id.split(':')[0]):undefined;
+    const imdb=id.split(':')[0];
+    const share=torbox&&type==='series'?shared(imdb):(_,run)=>run();
+    // A consulta por IMDb independe do título. A validação ainda exige os metadados.
+    const initial=torbox&&imdb!==feature.id&&/^tt[0-9]{5,12}$/.test(imdb)
+      ?share('br',()=>brazilianIndex(request,imdb)):undefined;
+    initial?.catch(()=>{}); // O título pode falhar antes de consumirmos o índice.
     const media = await resolveTitle(request,type,id,share);
     if (!media) return [];
-    return indexes(request,media,!!torbox,share);
+    return indexes(request,media,!!torbox,share,initial);
   }
   function lookup(type,id,mode) {
     const key = type+'/'+id;
@@ -95,7 +100,8 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
         cache.set(key,cached);
       }
     }
-    if (cached?.until>Date.now()) return cached.batches;
+    // Uma tentativa de pré-carga sem candidatos não deve bloquear a primeira abertura.
+    if (cached?.until>Date.now()&&(cached.valid||!mode||mode==='warm'||cached.requested)) return cached.batches;
     const previous=cached?.valid>Date.now()?cached.batches:null;
     if (!pending.has(key)) {
       if (pending.size>=4) {
@@ -116,7 +122,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
         }
         cache.delete(key);
         if (cache.size>=96) cache.delete(cache.keys().next().value);
-        cache.set(key,{batches,until:Date.now()+(found?600000:30000),valid:found?Date.now()+3600000:0,empty:new Set()});
+        cache.set(key,{batches,requested:!!mode&&mode!=='warm',until:Date.now()+(found?600000:30000),valid:found?Date.now()+3600000:0,empty:new Set()});
         return batches;
       }).catch(err=>{
         if(!previous)throw err;

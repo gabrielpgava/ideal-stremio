@@ -227,11 +227,14 @@ async function csvSearch(request,m,name) {
   return data.torrents.slice(0,50).map(x=>({title:x.name,hash:x.infohash,seeds:x.seeders,
     size:x.size_bytes,checkAudio:true,verifyName:true}));
 }
-async function brazilian(request,m,name) {
-  const data=name?await get(request,'https://torrent-indexer.darklyn.org/indexers/torrent-dos-filmes',
-    {q:name,imdb:m.imdb,limit:50},'json',1500):
-    await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100},'json',4200);
-  return data.results.slice(0,100).flatMap(x=>{
+export async function brazilianIndex(request,imdb) {
+  const data=await get(request,'https://torrent-indexer.darklyn.org/search',{q:imdb,limit:100},'json',4200);
+  return data.results.slice(0,100);
+}
+async function brazilian(request,m,name,initial) {
+  const rows=name?(await get(request,'https://torrent-indexer.darklyn.org/indexers/torrent-dos-filmes',
+    {q:name,imdb:m.imdb,limit:50},'json',1500)).results.slice(0,100):await initial;
+  return rows.flatMap(x=>{
     const imdb=typeof x?.imdb==='string'&&x.imdb.match(/^(?:https:\/\/www\.imdb\.com\/(?:pt\/)?title\/)?(tt\d{5,12})\/?$/)?.[1];
     if(imdb!==m.imdb||(!m.episode&&Number(x.year)!==m.year)||
        typeof x.title!=='string'||x.title.length>470||suspicious(x.title)||
@@ -254,7 +257,7 @@ async function brazilian(request,m,name) {
     }))}];
   });
 }
-export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
+export async function indexes(request,m,withTorBox=false,share=(_,run)=>run(),initial) {
   const bay=term=>share('bay/'+(term??m.imdb),()=>pirate(request,m,term));
   const providers=[['Knaben',()=>knaben(request,m,m.name)],['The Pirate Bay',()=>bay()],
     m.episode?['EZTV',()=>share('eztv',()=>eztv(request,m))]:['YTS',()=>yts(request,m)],['Nyaa',()=>nyaa(request,m)]];
@@ -262,7 +265,7 @@ export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
   if(m.imdb!=='tt1727587') {
     const pt=(br??m.name).replace(/[:!?]/g,'').trim();
     if(withTorBox) providers.push(['Índice brasileiro',async()=>{
-      const rows=await share('br',()=>brazilian(request,m));
+      const rows=await brazilian(request,m,null,initial);
       if(m.episode||rows.some(row=>candidate(row,m,true).length))return rows;
       return brazilian(request,m,pt);
     }]);

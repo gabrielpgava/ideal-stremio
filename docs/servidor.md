@@ -4,7 +4,7 @@
 
 Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Dentro de cada configuração, os dois addons usam a mesma conta TorBox opcional. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
-## Servidor nativo • 0.7.4
+## Servidor nativo • 0.7.5
 
 Ao abrir uma ficha, o Ideal consulta o IMDb e usa o Cinemeta se faltar o título ou o ano. Se o índice antigo não render opções, a mesma abertura aguarda a atualização em andamento. A disponibilidade depende dos arquivos presentes no TorBox e dos filtros da instalação.
 

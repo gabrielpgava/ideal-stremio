@@ -231,11 +231,14 @@ test('A ficha deduplica antes de consultar 96 candidatos, descarta pacotes inseg
   const ids=Array.from({length:97},(_,i)=>(i+1).toString(16).padStart(40,'0'));
   const batches=[];
   const request=c.request;
-  let interrupt=false;
+  let interrupt=false,active=0,peak=0;
   c.request=async(u,opts)=>{
     if(!u.pathname.endsWith('checkcached')||u.searchParams.get('list_files')!=='true')return request(u,opts);
     const group=u.searchParams.get('hash').split(',');
     batches.push(group.length);
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setImmediate(resolve));
+    active--;
     if(interrupt&&group.includes(ids[25]))return Response.json({success:false,error:'RATE_LIMITED'},{status:429});
     return ok(group.map(h=>({hash:h,files:[{name:'Filme.mkv'},...(h===ids[24]?[{name:'aviso.url'}]:[])]})));
   };
@@ -248,6 +251,7 @@ test('A ficha deduplica antes de consultar 96 candidatos, descarta pacotes inseg
     assert.ok(files.has(ids[95])&&!files.has(ids[24])&&!files.has(ids[96]));
   }
   assert.deepEqual(batches,[24,24,24,24]);
+  assert.equal(peak,2);
   interrupt=true;
   assert.equal((await query()).size,0);
   assert.equal(box.status().state,'paused');

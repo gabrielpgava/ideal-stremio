@@ -155,13 +155,12 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const rev=revision;
     const k=rev+':'+withFiles+':'+ids.join(',');
     // Uma ficha pode chegar enquanto as quatro fileiras da Home estão carregando.
-    if(!pending.has(k)&&pending.size>=4){
+    while(!pending.has(k)&&pending.size>=4){
       await Promise.race(pending.values()).catch(()=>{});
       guard(rev);
       if(verifiedUntil<=clock())throw miss;
     }
     if(!pending.has(k)) {
-      if(pending.size>=4)throw miss;
       pending.set(k,query(rev,ids,withFiles).finally(()=>pending.delete(k)));
     }
     const result=await pending.get(k);
@@ -179,10 +178,15 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     const rev=revision;
     if(!ids.length||!await verify()) return found;
     try {
-      for(let i=0;i<ids.length;i+=24){
+      // Duas consultas por ficha. As fileiras da Home continuam em série.
+      const step=typeof id==='string'&&id?48:24;
+      for(let i=0;i<ids.length;i+=step){
         guard(rev);
         if(verifiedUntil<=clock())return new Map();
-        for(const item of await sharedQuery(ids.slice(i,i+24),true)){
+        const jobs=[sharedQuery(ids.slice(i,i+24),true)];
+        if(step===48&&i+24<ids.length)jobs.push(sharedQuery(ids.slice(i+24,i+48),true));
+        const groups=await Promise.all(jobs);
+        for(const item of groups.flat()){
           report?.cached.add(item.hash.toLowerCase());
           const hash=item.hash.toLowerCase(),mediaId=id instanceof Map?id.get(hash):id;
           const file=episodeFile(item.files,mediaId,{proxy:true});
