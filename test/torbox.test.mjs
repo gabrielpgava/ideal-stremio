@@ -309,7 +309,7 @@ test('A ficha espera uma vaga quando quatro consultas estão em andamento',async
 test('O proxy isola atalhos pequenos e pede exclusivamente o ID do vídeo',async t=>{
   const c=setup(t),request=c.request;
   const video={id:2,name:'film.mkv'},side={id:1,name:'site.url',size:152};
-  c.files=[video,side];c.file=2;
+  c.files=[{id:0,name:'ACESSE O OFICIAL – Portal.SE.mp4',size:2400740},video,side];c.file=2;
   const box=torBox({...c,request:async(u,opts)=>u.pathname?.endsWith('checkcached')&&
     u.searchParams.get('list_files')==='true'?ok([{hash,files:c.files}]):request(u,opts)});
   await box.configure('save',key);

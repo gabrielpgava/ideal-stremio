@@ -4,7 +4,7 @@
 
 Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Dentro de cada configuração, os dois addons usam a mesma conta TorBox opcional. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
-## Servidor nativo • 0.7.3
+## Servidor nativo • 0.7.4
 
 Ao abrir uma ficha, o Ideal consulta o IMDb e usa o Cinemeta se faltar o título ou o ano. Se o índice antigo não render opções, a mesma abertura aguarda a atualização em andamento. A disponibilidade depende dos arquivos presentes no TorBox e dos filtros da instalação.
 
@@ -76,7 +76,7 @@ Cada idioma começa com três opções do TorBox nas novas configurações. É p
 
 A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer o título brasileiro e o idioma original. O Ideal consulta Knaben, API Bay, YTS para filmes, EZTV para episódios e Nyaa. Na integração com o TorBox entram também Torrents-CSV e BitSearch pelo nome original e pelo nome localizado quando disponível. Para episódios, uma consulta adicional ao BitSearch usa DUAL. A etiqueta sozinha não comprova o idioma. O [índice brasileiro](https://github.com/felipemarinho97/torrent-indexer) é consultado por IMDb. Se o índice agregado não produzir candidatos para um filme, há uma consulta específica ao Torrent dos Filmes por nome e IMDb.
 
-O servidor verifica até 96 candidatos distintos por ficha em quatro lotes de até 24. Cada lote exige os arquivos do cache. No proxy do TorBox, atalhos .url de até 4 KiB com tamanho explícito ficam isolados e nunca são requisitados. Outros itens perigosos invalidam o pacote. Uma pausa da conta descarta o resultado parcial. Uma fonte que responde com HTTP 429 entra em pausa por pelo menos um minuto, respeitando um prazo maior do provedor.
+O servidor verifica até 96 candidatos distintos por ficha em quatro lotes de até 24. Cada lote exige os arquivos do cache. No proxy do TorBox, atalhos .url de até 4 KiB com tamanho explícito ficam isolados e nunca são requisitados. Outros itens perigosos invalidam o pacote. Vídeos promocionais com chamadas explícitas como “Acesse o oficial” são excluídos da seleção. Se ainda houver dois vídeos elegíveis para o mesmo filme ou episódio, o pacote é descartado. Uma pausa da conta descarta o resultado parcial. Uma fonte que responde com HTTP 429 entra em pausa por pelo menos um minuto, respeitando um prazo maior do provedor.
 
 Com TorBox, o perfil Legendado também oferece filmes e episódios para buscar legendas no Stremio quando não há versão legendada. Essas opções exibem o áudio disponível ou estimado e ficam fora da continuidade de episódios. Se a faixa vier sem idioma, uma indicação explícita de dublagem continua como provável. Uma faixa identificada apenas como inglês descarta a indicação de dublagem. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, dual-audio e transporte, sem guardar histórico familiar.
 

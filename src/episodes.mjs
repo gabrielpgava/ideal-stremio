@@ -63,6 +63,8 @@ export function episodeFile(files,id,{proxy=false}={}) {
   const items=files.filter(f=>{
     const name=filename(f);
     if(!video.test(name)||[f.name,f.path,name].some(x=>/(?:^|[^\p{L}\d])(?:sample|trailer|extras?|bonus|amostra)(?:[^\p{L}\d]|$)/iu.test(x)))return false;
+    // Um anúncio do site pode acompanhar o vídeo principal em qualquer pacote.
+    if(/^(?:acesse|visite) (?:o |nosso )?(?:site |canal )?oficial\b/.test(simplify(name)))return false;
     const tag=episodeId(name);
     if(!season)return !tag&&!/\b(?:[st]\d+[\s._-]*e|[0-9]+x)\d/i.test(name);
     return tag?.season===+season&&tag.number===+number;

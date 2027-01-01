@@ -61,3 +61,15 @@ test('Pacote só por TorBox com arquivo confirmado e continuidade entre indexado
   assert.equal((await resolve('series','tt33043892:2:5',prefs)).length,0);
   assert.equal((await nativeResolver(request)('series','tt33043892:2:3',prefs)).length,0);
 });
+
+test('Separa anúncios do filme e do episódio sem escolher pelo tamanho',()=>{
+  const ad={name:'Pasta/ACESSE O OFICIAL – Portal.SE.mp4',size:2400740};
+  const film={name:'Pasta/Jardim.2023.1080p.DUAL.mkv',size:3543944399};
+  const ep={name:'Jardim.S02E04.mkv'};
+  assert.equal(episodeFile([ad,film],'tt1234567'),film);
+  assert.equal(episodeFile([ad],'tt1234567'),null);
+  assert.equal(episodeFile([ep,{name:'Visite_nosso_site_oficial.S02E04.mp4'}],'tt1234567:2:4'),ep);
+  assert.equal(episodeFile([ad,ep],'tt1234567:2:5'),null);
+  for(const name of ['Outro.mp4','O Oficial 2023.mkv','ACESSE O OFICIAL.exe.mp4'])
+    assert.equal(episodeFile([film,ad,{name,size:2400740}],'tt1234567'),null);
+});
