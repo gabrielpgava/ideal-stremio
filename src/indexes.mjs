@@ -140,6 +140,8 @@ function candidate(row,media,withTorBox) {
   const id=media.episode?[media.imdb,media.season,media.number].join(':'):media.imdb;
   const indexed=row.files?.length&&episodeFile(row.files,id,{proxy:withTorBox});
   if(row.files?.length&&!indexed)return [];
+  // Nome brasileiro restrito a esta edição. O arquivo do TorBox precisa confirmar a identidade.
+  if(row.localName)media={...media,aliases:[...(media.aliases??[]),row.localName]};
   let match=media.episode?episodeMatch(row.title,media):matches(row.title,media);
   if(!match&&withTorBox&&media.episode&&indexed&&episodeMatch(filename(indexed),media)==='episode'){
     const range=/\bS(\d{1,3})E(\d{1,4})-E?(\d{1,4})\b/i.exec(row.title);
@@ -158,8 +160,8 @@ function candidate(row,media,withTorBox) {
   item._media=media;
   const info=classify(item);
   if (match==='pack') item._pack=true;
-  if(row.verifyName) {
-    if(match==='pack')return [];
+  if(row.verifyName||row.localName) {
+    if(match==='pack'&&!row.localName)return [];
     item._checkTitle=media;
   }
   if(row.checkAudio&&info.dual&&info.kind==='unknown') {
@@ -231,6 +233,19 @@ export async function brazilianIndex(request,imdb) {
   const data=await get(request,'https://torrent-indexer.darklyn.org/search',{q:imdb,limit:100},'json',4200);
   return data.results.slice(0,100);
 }
+function localTitle(value,m,year) {
+  if(typeof value!=='string'||value.length>500||suspicious(value))return;
+  const label=value.trim();
+  if(m.episode){
+    const season=/^(.{1,185}?)\s+(\d{1,3})[ªaº]?\s+temporada\b/i.exec(label);
+    if(season&&+season[2]===m.season)return season[1];
+  }else{
+    const movie=/^(.{1,185}?)(?:\s+torrent)?\s+\((\d{4})\)/i.exec(label);
+    if(movie)return +movie[2]===m.year?movie[1]:undefined;
+    const short=/^(.{1,185}?)\s+\(brazilian(?:, [a-z]+)*\)$/i.exec(label);
+    if(short&&Number(year)===m.year)return short[1];
+  }
+}
 async function brazilian(request,m,name,initial) {
   const rows=name?(await get(request,'https://torrent-indexer.darklyn.org/indexers/torrent-dos-filmes',
     {q:name,imdb:m.imdb,limit:50},'json',1500)).results.slice(0,100):await initial;
@@ -252,7 +267,9 @@ async function brazilian(request,m,name,initial) {
       if(x.audio.length>1&&!/\bdual\b/i.test(title))title+=' Dual';
       title+=' Áudio PT-BR';
     }
-    return [{title,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name,files:x.files?.map(f=>({
+    const known=m.episode?episodeMatch(title,m):matches(title,m);
+    const localName=known?undefined:localTitle(x.original_title,m,x.year);
+    return [{title,localName,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name,files:x.files?.map(f=>({
       name:f?.path,size:/^\d+ B$/.test(f?.size)?parseInt(f.size,10):undefined
     }))}];
   });

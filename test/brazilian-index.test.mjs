@@ -229,3 +229,25 @@ test('Pacote brasileiro com intervalo exige o episódio exato no índice e no To
   for(const path of ['Outra.S02E03.mkv','Jardim.Azul.S02E02.mkv'])
     assert.deepEqual(await setup([{...release,files:[{path}]}]).resolve('series',id,prefs),[]);
 });
+
+test('Nome local da edição exige IMDb, ano, anúncio e arquivo compatíveis sem tradução no catálogo',async()=>{
+  const movie={...row,imdb,year:'2025',original_title:'O Jardim Torrent (2025) Dual Áudio',
+    title:'O.Jardim.2025.1080p.DUAL (brazilian, eng)'};
+  const video={name:'O.Jardim.2025.1080p.DUAL.mkv'};
+  const get=(change={},f=video)=>setup([{...movie,...change}],[f],null,null,'Blue Garden').resolve('movie',imdb,prefs);
+  assert.equal((await get()).length,1);
+  assert.equal((await get({original_title:'O Jardim (brazilian, eng)'})).length,1);
+  for(const change of [{original_title:'Outra História (2025)'},{original_title:'O Jardim (2024)'},
+    {year:'2024'},{imdb:'tt9999999'},{title:'O Jardim 2 2025 1080p Dublado'}])
+    assert.deepEqual(await get(change),[]);
+  assert.deepEqual(await get({},{name:'Outro.2025.1080p.mkv'}),[]);
+});
+
+test('Nome brasileiro de temporada só recupera o episódio solicitado',async()=>{
+  const pack={...row,original_title:'Jardim Azul 2ª Temporada Torrent (2026)',title:row.title.replace('E03','E02-03'),
+    files:[{path:file.name}]};
+  const get=(change={},f=file)=>setup([{...pack,...change}],[f],null,null,'Blue Garden').resolve('series',id,prefs);
+  assert.equal((await get()).length,1);
+  assert.deepEqual(await get({original_title:'Jardim Azul 1ª Temporada (2025)'}),[]);
+  assert.deepEqual(await get({},{name:'Outro.S02E03.mkv'}),[]);
+});
