@@ -81,7 +81,12 @@ test('Chave restrita ao administrador, cache com zero seeds, reprodução por in
   assert.ok(!result.streams[0].infoHash);
   assert.deepEqual(result.streams.filter(x=>x.infoHash).map(x=>x.infoHash[0]),[]);
   const play=()=>fetch(result.streams[0].url,{redirect:'manual',headers:{Range:'bytes=0-3'}});
+  const timeouts=[];
+  server.on('request',(req,res)=>{
+    if(req.url.includes('/play/'))timeouts.push(res.socket.timeout);
+  });
   const res=await Promise.all([play(),play()]);
+  assert.deepEqual(timeouts,[300000,300000]);
   assert.equal(res[0].status,206);
   assert.equal(res[0].headers.get('location'),null);
   assert.equal(res[0].headers.get('content-range'),'bytes 0-3/1000000');

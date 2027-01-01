@@ -227,6 +227,8 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
             protectedUntil=Date.now()+2*60*60*1000;
           });
         }
+        // O proxy pode manter conexões abandonadas abertas depois de sair do player.
+        res.setTimeout(5*60*1000,()=>res.destroy());
         const abort=new AbortController();
         res.once('close',()=>abort.abort());
         const file=await box.media(play[1],req.headers.range,req.method,abort.signal);
