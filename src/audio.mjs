@@ -5,9 +5,9 @@ import {createHash} from 'node:crypto';
 const cap=256*1024;
 const code=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[._ -]+/g,'-');
 export function lang(tag,name='') {
-  const c=code(tag),n=code(name);
-  if(/^(?:pt|por)-br$/.test(c)) return 'pt-BR';
-  if(/^(?:pt|por)-pt$/.test(c)) return 'pt-PT';
+  const c=code(tag),n=code(name).replace(/[()\[\]]/g,'-').replace(/-+/g,'-');
+  if(/^(?:pt|por)-?br$/.test(c)) return 'pt-BR';
+  if(/^(?:pt|por)-?pt$/.test(c)) return 'pt-PT';
   if(/^(?:pt|por|und|unknown)?$/.test(c)) {
     if(/\b(?:pt-?br|portuguese?-?(?:br|brasil|brazil|brasileiro)|brazilian-portuguese|brasil|brazilian)\b/.test(n)) return 'pt-BR';
     if(/\b(?:pt-pt|portugal|european-portuguese)\b/.test(n)) return 'pt-PT';

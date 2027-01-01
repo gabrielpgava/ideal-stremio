@@ -41,7 +41,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
   const prefs=native&&directory&&preferenceStore(directory);
   let worker,status,playing=0,protectedUntil=0,updatingUntil=0;
   function runtime(box) {
-    const shelf=native?shelves(request,feature,box,discover):null;
+    const shelf=native?shelves(request,feature,box,discover,key=>worker?.read(key)):null;
     const getStreams = native ? nativeResolver(request,box,shelf,key=>worker?.read(key)) : resolver(providers,request);
     const requests=new Map();
     // Only paired stream GETs from the split installation can start a background check.
@@ -260,7 +260,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
       res.setHeader('Access-Control-Allow-Methods','GET, HEAD, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers','Content-Type, Accept');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
-      const options=saved?.settings??{ceiling:Number(max),allowDual:dual==='dual'};
+      const options={...(saved?.settings??{ceiling:Number(max),allowDual:dual==='dual'}),externalSubs:!!box};
       const {ceiling}=options;
       if (action === 'manifest.json') {
         const m = manifest(mode,ceiling);
@@ -272,7 +272,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
           m.resources=['catalog',{name:'stream',types:['movie','series'],idPrefixes:['tt']}];
           m.catalogs=catalogDefinitions(mode,options.catalogs);
           delete m.idPrefixes;
-          const language={todos:'os dois idiomas',dub:'áudio em português do Brasil',leg:'legendas em português'}[mode];
+          const language={todos:'os dois idiomas',dub:'áudio em português do Brasil',leg:box?'legenda em português ou busca de legenda no player':'legendas em português'}[mode];
           m.description='Filmes e séries com '+language+' até '+(ceiling===2160?'4K':ceiling+'p')+'. Se houver mais de um áudio, escolha a faixa no Stremio.';
         }
         return send(200,m);

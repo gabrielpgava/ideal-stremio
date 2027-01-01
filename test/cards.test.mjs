@@ -83,3 +83,26 @@ test('Uma dublagem verificada recebe a única sugestão mesmo com várias opçõ
   assert.match(list[0].name,/Dublado/);
   assert.deepEqual(list.filter(x=>x.description.includes('Sugestão')),[list[0]]);
 });
+
+test('Metadados incompletos preservam a indicação provável sem sobrepor idioma conhecido',()=>{
+  const store=trackStore(),dub={...entry,title:'Jardim S02E03 1080p Dublado'};
+  const list=audio=>{
+    store.store(hash,id,{audio,subtitles:[]});
+    return streams([entry,dub],store,{mode:'dub'}).filter(s=>s.url);
+  };
+  for(const code of ['und','pt'])assert.match(list([code])[0].name,/Dublado \(provável\)/);
+  for(const code of ['en','pt-PT'])assert.deepEqual(list([code]),[]);
+  assert.match(list(['pt-BR'])[0].name,/Dublado\n/);
+});
+
+test('Sem legenda interna, só oferece alternativa do cache e orienta a busca no player',()=>{
+  const store=trackStore(),options={mode:'leg',externalSubs:true,episodes:false};
+  assert.deepEqual(streams([entry],store,{...options,cached:new Set()}),[]);
+  const [card]=streams([entry],store,options);
+  assert.match(card.description,/Busque legenda/);
+  assert.doesNotMatch(card.name,/Legendado/);
+  store.store(hash,id,{audio:['en'],subtitles:[]});
+  assert.match(streams([entry],store,options)[0].name,/Inglês\n/);
+  store.store(hash,id,{audio:['en'],subtitles:['pt']});
+  assert.match(streams([entry],store,options)[0].name,/Legendado/);
+});

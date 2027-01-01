@@ -28,7 +28,7 @@ function source(){
     }
     if(u.hostname==='api.knaben.org'){
       const q=u.searchParams.get('q');
-      if(q.startsWith('Blue'))state.queries.push(q.split(' ').at(-1));
+      if(q.startsWith('Blue')&&/S\d+E\d+$/.test(q))state.queries.push(q.split(' ').at(-1));
       return Response.json({hits:[]});
     }
     if(u.hostname==='api.tvmaze.com'&&state.calendar)return state.calendar(u,opts);

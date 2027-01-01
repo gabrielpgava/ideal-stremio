@@ -4,7 +4,7 @@
 
 Instale **Ideal • Dublado** e **Ideal • Legendado** para filtrar as opções na ficha de um filme ou episódio. Dentro de cada configuração, os dois addons usam a mesma conta TorBox opcional. O modo nativo faz a própria busca por título, ano ou episódio e dispensa a instalação de addons de fontes. Outros addons instalados continuam exibindo seus próprios resultados.
 
-## Servidor nativo • 0.7.0
+## Servidor nativo • 0.7.1
 
 Abra `/configure` para gerar um UUID. Salve nos favoritos o endereço completo após o redirecionamento, incluindo o trecho após `#`. Ele permite administrar somente essa instalação. Os links de instalação dão acesso à reprodução e devem ficar privados. Pelo Stremio, a opção de configurar reabre o mesmo UUID sem dar acesso à edição da conta.
 
@@ -54,7 +54,7 @@ O servidor mantém os ajustes em `preferences/<UUID>.local.json` no diretório d
 
 **Substituir links de instalação** invalida os endereços anteriores e os tickets de reprodução da instalação. Reinstale os addons pelo favorito. Uma conexão de vídeo já aberta pode continuar. Se o próprio favorito administrativo vazar, desconecte a conta e crie outra configuração.
 
-- **Por idioma** agrupa os filmes anunciados como dublados ou legendados. **Cinema em casa** seleciona lançamentos WEB-DL ou WEBRip deste ano e do anterior. **Disponíveis agora** exige arquivo elegível no cache TorBox e exclui o filme de demonstração. O nome pode sugerir o idioma até a verificação das faixas.
+- **Por idioma** consulta também as fichas populares indexadas na VPS. Com TorBox, a lista de séries prioriza títulos com o primeiro episódio disponível. **Cinema em casa** seleciona lançamentos WEB-DL ou WEBRip deste ano e do anterior. **Disponíveis agora** exige arquivo elegível no cache TorBox e exclui o filme de demonstração. O nome pode sugerir o idioma até a verificação das faixas.
 - **Em alta** e **Séries em destaque** usam as primeiras três páginas do ranking Cinemeta. **Lançamentos** cobre os últimos 180 dias da seleção. **Mais bem avaliados** exige nota de pelo menos 8. **Família** reúne animações e filmes familiares. **Sessão do momento** escolhe gêneros pela hora de Brasília. **Cinema brasileiro** consulta filmes de produção brasileira no Wikidata. Essas listas ajudam na descoberta. A busca por fontes ocorre ao abrir a ficha.
 - **Diagnóstico** mostra o tempo de resposta do Ideal, do TorBox quando conectado e das consultas de metadados. Os testes de filme e episódio informam quantas opções passaram pelos filtros do perfil combinado, sem registrar downloads nem iniciar o player. O tempo mede a resposta dos serviços, não a velocidade de reprodução.
 
@@ -76,7 +76,7 @@ A busca usa o ID IMDb, o título, o ano e o episódio. O Wikidata pode fornecer 
 
 O servidor verifica até 96 candidatos distintos por ficha em quatro lotes de até 24. Cada lote exige os arquivos do cache. Um atalho ou outro item perigoso exclui o pacote inteiro. Uma pausa da conta descarta o resultado parcial. Uma fonte que responde com HTTP 429 entra em pausa por pelo menos um minuto, respeitando um prazo maior do provedor.
 
-No perfil combinado, quando faltam versões dubladas ou legendadas, podem aparecer episódios individuais com áudio estimado. Essas estimativas pelo idioma original ficam fora dos perfis filtrados e da continuidade. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, dual-audio e transporte, sem guardar histórico familiar.
+Com TorBox, o perfil Legendado também oferece filmes e episódios para buscar legendas no Stremio quando não há versão legendada. Essas opções exibem o áudio disponível ou estimado e ficam fora da continuidade de episódios. Se a faixa vier sem idioma, uma indicação explícita de dublagem continua como provável. Uma faixa identificada apenas como inglês descarta a indicação de dublagem. Pacotes exigem um arquivo identificado para o episódio, conferido novamente ao reproduzir. O Stremio decide o avanço automático. O Ideal agrupa opções por idioma, resolução, dual-audio e transporte, sem guardar histórico familiar.
 
 ### Populares em segundo plano
 

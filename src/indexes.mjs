@@ -1,4 +1,4 @@
-import {episodeFile,episodeMatch,suspicious} from './episodes.mjs';
+import {filename,episodeFile,episodeMatch,suspicious} from './episodes.mjs';
 import {classify} from './filter.mjs';
 
 export function decodeTitle(title) {
@@ -118,7 +118,21 @@ export function matches(title,media) {
   });
 }
 
-function candidate(row,media) {
+export function checkedStream(s,f) {
+  if(!s.infoHash)return [s];
+  if(!f||s._registeredSize!=null&&+f.size!==s._registeredSize) return [];
+  if(s._checkTitle&&(s._checkTitle.episode?episodeMatch(filename(f),s._checkTitle)!=='episode':
+    !matches(filename(f),s._checkTitle)))return [];
+  const name=f.short_name??f.name??f.filename;
+  const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
+  if(s._unverified&&classify(item).kind!=='unknown') {
+    if(classify(item).kind==='leg'&&!/legendad|pt[. _-]?br/i.test(name)) return [s];
+    delete item._unverified;
+  }
+  return [item];
+}
+
+function candidate(row,media,withTorBox) {
   if (!row || typeof row.title!=='string' || row.title.length>500 || suspicious(row.title) ||
       !/^[a-f0-9]{40}$/i.test(row.hash) || /^0+$/.test(row.hash) ||
       !Number.isSafeInteger(+row.seeds) || +row.seeds<0 ) return [];
@@ -141,11 +155,11 @@ function candidate(row,media) {
     if(match==='pack')return [];
     item._checkTitle=media;
   }
-  if(row.checkAudio&&info.kind==='unknown') {
-    if(!info.dual||/\b(?:hindi|tamil|telugu|ita|latino|rus|german|french|pt[. -]?pt)\b/i.test(row.title))return [];
+  if(row.checkAudio&&info.dual&&info.kind==='unknown') {
+    if(/\b(?:hindi|tamil|telugu|ita|latino|rus|german|french|pt[. -]?pt)\b/i.test(row.title))return [];
     item._unverified=true;
   } else if (info.kind==='unknown') {
-    if(!media.episode||match==='pack'||!row.neutral||info.dual||
+    if(!(row.neutral&&media.episode&&match!=='pack'||withTorBox&&(row.neutral||row.checkAudio))||info.dual||
        /\b(?:german|french|francais|italian|ita|spanish|espanol|latino|rus|hindi|vostfr|polish|vff|turkish|dubbed|subbed|hin|tel|tam|multi|deutsch)\b/i.test(row.title)) return [];
     item._unverified=true;
   }
@@ -161,7 +175,7 @@ const knaben=async(request,media,name)=>{
 const pirate=async(request,m,term)=>{
   const list=await get(request,'https://apibay.org/q.php',{q:term??m.imdb,cat:200});
   return list.filter(x=>x&&(x.imdb===m.imdb || (term && (!x.imdb||x.imdb==='0')))&&/^2\d\d$/.test(x.category))
-    .map(x=>({title:decodeTitle(x.name),hash:x.info_hash,seeds:x.seeders,size:x.size}));
+    .map(x=>({title:decodeTitle(x.name),neutral:x.imdb===m.imdb,hash:x.info_hash,seeds:x.seeders,size:x.size}));
 };
 const eztv=async(request,m)=>{
   const data=await get(request,'https://eztvx.to/api/get-torrents',{imdb_id:m.imdb.slice(2),limit:100});
@@ -176,7 +190,7 @@ const yts=async(request,m)=>{
       // A Portuguese or multi-audio label by itself does not establish Brazilian audio.
       const lang=String(t.language??x.language??'');
       const tag=/^(?:pt[-_]?br|brazilian portuguese)$/i.test(lang)?' PT-BR':'';
-      return {title:m.name+' '+m.year+' '+t.quality+tag,hash:t.hash,
+      return {title:m.name+' '+m.year+' '+t.quality+tag,neutral:true,hash:t.hash,
         seeds:t.seeds,size:t.size_bytes,studio:m.imdb==='tt1727587'};
     }));
 };
@@ -240,7 +254,9 @@ export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
       if(withTorBox) {
         providers.push(['Torrents-CSV',()=>csvSearch(request,m,m.name)],
           ['BitSearch',()=>bitSearch(request,m,m.name)]);
-        if(m.episode)providers.push(['BitSearch Dual',()=>bitSearch(request,m,m.name,' DUAL')]);
+        if(m.episode)providers.push(['Knaben Temporada',()=>share('season/'+m.season,()=>
+          knaben(request,{...m,episode:m.episode.split('E')[0]},m.name))],
+          ['BitSearch Dual',()=>bitSearch(request,m,m.name,' DUAL')]);
         if(br) providers.push(['Torrents-CSV BR',()=>csvSearch(request,m,br)],
           ['BitSearch BR',()=>bitSearch(request,m,br)]);
       }
@@ -250,7 +266,7 @@ export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
   }
   if(br) providers.unshift(['Knaben BR',()=>knaben(request,m,br)]);
   const results=await Promise.allSettled(providers.map(async ([label,run])=>({
-    label,streams:(await run()).slice(0,150).flatMap(row=>candidate(row,m))
+    label,streams:(await run()).slice(0,150).flatMap(row=>candidate(row,m,withTorBox))
   })));
   const ok=results.filter(x=>x.status==='fulfilled').map(x=>x.value);
   if(!ok.length) throw Error('Nenhum índice respondeu');

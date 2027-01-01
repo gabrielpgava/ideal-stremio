@@ -1,14 +1,14 @@
 import {suspicious} from './episodes.mjs';
 import {catalogs} from './preferences.mjs';
-import {classify,eligible,selectedQuality} from './filter.mjs';
-import {get,decodeTitle} from './indexes.mjs';
+import {classify,eligible,selectedQuality,selectStreams} from './filter.mjs';
+import {checkedStream,get,decodeTitle} from './indexes.mjs';
 
 const norm=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const clean=s=>s.replace(/[._]+/g,' ').replace(/\s+/g,' ').trim();
 export function catalogDefinitions(mode,order=['language']) {
   const defs=[];
   if(mode!=='leg') defs.push({type:'movie',id:'ideal-open',name:'Ideal • Filmes dublados'});
-  if(mode!=='dub') defs.push({type:'movie',id:'ideal-leg',name:'Ideal • Filmes legendados'});
+  if(mode!=='dub') defs.push({type:'movie',id:'ideal-leg',name:'Ideal • Legendados e áudio original'});
   return order.flatMap(key=>key==='language'?defs:[{
     type:key==='series'?'series':'movie',id:'ideal-'+key,name:'Ideal • '+catalogs[key]
   }]).map(x=>({...x,extra:[{name:'search'},{name:'skip'}]}));
@@ -30,7 +30,7 @@ function release(row,kind) {
 }
 
 // Each list is built from tagged releases. Keep the last good list during a short outage.
-export function shelves(request,feature,box,discover=discovery(request)) {
+export function shelves(request,feature,box,discover=discovery(request),read) {
   const store=new Map(),pending=new Map();
   async function load(kind) {
     const prev=store.get(kind);
@@ -52,20 +52,60 @@ export function shelves(request,feature,box,discover=discovery(request)) {
     pending.set(kind,work);
     return work;
   }
+  async function indexed(kind,options,series=false){
+    if(!box||!read||box.status().state==='off')return [];
+    const candidates=[],episodes=new Map();
+    const type=series?'series':'movie';
+    for(const meta of await discover(series?'series':'top')){
+      const id=meta.id+(series?':1:1':'');
+      const entry=read(type+'/'+id);
+      if(!entry||id===feature.id)continue;
+      const streams=entry.batches.flatMap(b=>b.streams).filter(s=>{
+        if(options.only==='digital'&&(!/\bweb[ ._-]?(dl|rip)\b/i.test(s.title)||!(s._media?.year>=new Date().getFullYear()-1)))return false;
+        const info=classify(s);
+        return info.height<=options.ceiling&&(kind==='todos'||info.kind===kind||info.dual||
+          (kind!=='dub'&&s._unverified));
+      }).sort((a,b)=>Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds);
+      for(const [rank,s] of [...new Map(streams.map(s=>[s.infoHash,s])).values()].slice(0,4).entries()){
+        candidates.push({meta,id,s,rank});
+      }
+    }
+    const rows=candidates.sort((a,b)=>a.rank-b.rank||b.s._seeds-a.s._seeds).slice(0,96);
+    if(!rows.length)return [];
+    for(const {s,id} of rows)episodes.set(s.infoHash,id);
+    const files=await box.catalogFiles(type+kind,[...episodes.keys()],series?episodes:undefined);
+    const metas=new Map();
+    for(const {meta,id,s} of rows){
+      const file=files.get(s.infoHash);
+      if(!file||metas.has(meta.id))continue;
+      const batches=box.annotate([{label:'Ideal',streams:checkedStream(s,file)}],id);
+      const [card]=selectStreams(batches,{...options,mode:kind,episodes:series,
+        cached:new Set([s.infoHash]),playback:()=> 'preview'});
+      if(!card?.url)continue;
+      const label=card.name.replace('Ideal • ','').replace('\n',' • ');
+      metas.set(meta.id,{...meta,description:[series?'T1 E1':'',label,card.description].filter(Boolean).join(' · ')});
+    }
+    return [...metas.values()];
+  }
   return {
     async list(kind,options) {
       const {search='',skip=0,origin,catalog,mode}=options;
       const page=rows=>rows.filter(m=>norm(m.name).includes(norm(search))||m.id===search).slice(skip,skip+100);
       if(catalog&&!['open','leg'].includes(catalog)){
+        if(catalog==='series'&&box&&read){
+          const [ready,all]=await Promise.all([indexed(mode,options,true),discover('series')]);
+          const ids=new Set(ready.map(m=>m.id));
+          return page([...ready,...all.filter(m=>!ids.has(m.id))]);
+        }
         if(!['ready','digital'].includes(catalog))return page(await discover(catalog));
         if(catalog==='ready'&&!box)return [];
         const kinds=mode==='todos'?['dub','leg']:[mode];
         const rows=await Promise.all(kinds.map(k=>this.list(k,{...options,search:'',skip:0,catalog:null,only:catalog})));
         return page([...new Map(rows.flat().map(m=>[m.id,m])).values()]);
       }
-      const rows=await load(kind);
-      const files=box&&await box.catalogFiles(kind,rows.map(r=>r.stream.infoHash));
-      const metas=new Map();
+      const [rows,available]=await Promise.all([load(kind),indexed(kind,options)]);
+      const files=box&&rows.length&&await box.catalogFiles(kind,rows.map(r=>r.stream.infoHash));
+      const metas=new Map(available.map(m=>[m.id,m]));
       for(const r of rows) {
         if(metas.has(r.id)||r.id===feature.id) continue;
         if(options.only==='digital'&&(!/\bweb[ ._-]?(dl|rip)\b/i.test(r.stream.title)||+r.year<new Date().getFullYear()-1))continue;
@@ -81,7 +121,7 @@ export function shelves(request,feature,box,discover=discovery(request)) {
         }
         if(!eligible(info,source,options)||(!selectedQuality(info.height,options)&&
            !(options.fallback&&info.height>0&&info.height<options.preferred)))continue;
-        const tag=(kind==='dub'?'Dublado':'Legendado')+(options.only==='ready'&&!source._audio?' (provável)':'');
+        const tag=(kind==='dub'?'Dublado':'Legendado')+(source._verified===kind?'':' (provável)');
         const meta={type:'movie',id:r.id,name:r.name,releaseInfo:r.year,
           poster:'https://images.metahub.space/poster/medium/'+r.id+'/img',
           background:'https://images.metahub.space/background/medium/'+r.id+'/img',

@@ -1,6 +1,6 @@
 // Native provider: keep all discovery independent of other Stremio addons.
 import { classify,selectStreams,eligible,selectedQuality } from './filter.mjs';
-import {get,localized,indexes,sintelPT,matches,airedEpisodes} from './indexes.mjs';
+import {checkedStream,get,localized,indexes,sintelPT,matches,airedEpisodes} from './indexes.mjs';
 import {episodeMatch,filename} from './episodes.mjs';
 export {matches} from './indexes.mjs';
 
@@ -99,6 +99,12 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
           cached.until=Math.min(cached.valid,Date.now()+30000);
           return previous;
         }
+        if(previous&&torbox){
+          const fresh=new Set(batches.flatMap(b=>b.streams.map(s=>s.infoHash)));
+          const retained=previous.flatMap(b=>b.streams.filter(s=>!fresh.has(s.infoHash)&&
+            (s._expires??cached.valid)>Date.now()).map(s=>({...s,_expires:s._expires??cached.valid}))).slice(0,96);
+          if(retained.length)batches.push({label:'Índice anterior',streams:retained});
+        }
         cache.delete(key);
         if (cache.size>=96) cache.delete(cache.keys().next().value);
         cache.set(key,{batches,until:Date.now()+(found?600000:30000),valid:found?Date.now()+3600000:0,empty:new Set()});
@@ -187,23 +193,12 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
     let batches=[...fixed,...dynamic];
     if (!torbox) return selectStreams(batches,options);
     const inspect=batches.flatMap(b=>b.streams.filter(x=>x.infoHash));
-    const hashes=[...recovered,...inspect.sort((a,b)=>Number(!!b._pack)-Number(!!a._pack)||
-      Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds).map(x=>x.infoHash)];
+    const hashes=[...recovered,...inspect.sort((a,b)=>Number(!!a._unverified)-Number(!!b._unverified)||
+      Number(!!b._pack)-Number(!!a._pack)||b._seeds-a._seeds).map(x=>x.infoHash)];
     const files=await torbox.inspect([...new Set(hashes)],id,report);
     if(options.analyze&&type==='series')void prepareSeries(id);
     batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
-      if(!s.infoHash)return [s];
-      const f=files.get(s.infoHash);
-      if(!f||s._registeredSize!=null&&+f.size!==s._registeredSize) return [];
-      if(s._checkTitle&&(type==='series'?episodeMatch(filename(f),s._checkTitle)!=='episode':
-        !matches(filename(f),s._checkTitle)))return [];
-      const name=f.short_name??f.name??f.filename;
-      const item={...s,_sizeBytes:f.size??s._sizeBytes,behaviorHints:{filename:name}};
-      if(s._unverified&&classify(item).kind!=='unknown') {
-        if(classify(item).kind==='leg'&&!/legendad|pt[. _-]?br/i.test(name)) return [s];
-        delete item._unverified;
-      }
-      return [item];
+      return checkedStream(s,files.get(s.infoHash));
     })}));
     if(torbox.annotate) batches=torbox.annotate(batches,id);
     if(report){

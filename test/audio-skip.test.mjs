@@ -14,6 +14,8 @@ test('O leitor limita a faixa e distingue trilha de áudio de legenda',async()=>
   });
   assert.deepEqual(result.audio,['en']);
   assert.deepEqual(result.subtitles,['pt-BR']);
+  assert.equal(lang('por','Portuguese (Brazil)'),'pt-BR');
+  assert.equal(lang('ptbr'),'pt-BR');
   assert.equal(lang('por'),'pt');assert.equal(lang('pt-PT'),'pt-PT');
   assert.equal(lang('por','Português Brasileiro'),'pt-BR');
   await assert.rejects(probeTracks(async()=>new Response('inteiro')),/range/);

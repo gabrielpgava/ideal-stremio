@@ -177,7 +177,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
         if(verifiedUntil<=clock())return new Map();
         for(const item of await sharedQuery(ids.slice(i,i+24),true)){
           report?.cached.add(item.hash.toLowerCase());
-          const file=episodeFile(item.files,id);
+          const file=episodeFile(item.files,id instanceof Map?id.get(item.hash.toLowerCase()):id);
           if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
         }
       }
@@ -215,13 +215,13 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
     return result;
   }
   const catalogCache=new Map();
-  async function catalogFiles(kind,hashes) {
+  async function catalogFiles(kind,hashes,episodes) {
     const ids=[...new Set(hashes)].slice(0,100);
-    const rev=revision,signature=ids.join(',');
+    const rev=revision,signature=ids.map(h=>h+(episodes?.get(h)??'')).join(',');
     const saved=catalogCache.get(kind);
     if(saved?.rev===rev&&saved.signature===signature&&saved.until>clock()&&verifiedUntil>clock())
       return saved.files;
-    const files=await inspectBatches(ids);
+    const files=await inspectBatches(ids,episodes);
     if(revision!==rev||verifiedUntil<=clock())return new Map();
     catalogCache.set(kind,{rev,signature,files,until:clock()+2*minute});
     return files;

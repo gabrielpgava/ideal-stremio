@@ -6,7 +6,9 @@ export function classify(stream,mode) {
   const height = [...text.matchAll(/\b(2160|1080|720|576|480|360)p?\b|\b(4k|uhd|8k|4320p?)\b/g)]
     .reduce((max, m) => Math.max(max, m[1] ? Number(m[1]) : /8k|4320/.test(m[2]) ? 4320 : 2160),0);
   const sub = /\b(?:legendad[oa]s?|leg|subbed|sub(?:s)?[. -]?pt[. -]?br)\b|\[l\]/.test(text);
-  if(stream._audio&&stream._verified) {
+  const tracks=stream._audio?.audio;
+  const incomplete=tracks?.some(code=>!languageName(code)||code==='pt');
+  if(tracks&&stream._verified&&!(stream._verified==='unknown'&&incomplete)) {
     const leg=languageName(stream._subtitleAudio);
     const kind=mode==='leg'&&leg?'leg':stream._verified==='leg'&&!leg?'unknown':stream._verified;
     return {kind,height,dual:new Set(stream._audio.audio).size>1};
@@ -19,8 +21,8 @@ export function classify(stream,mode) {
   const pt = /\b(?:pt[. -]?br|portugues brasileiro|brazilian portuguese)\b/.test(audio);
   const subtitleOnly=/\bpt[. -]?br[. :-]*(?:subs?|subtitles?|legendas?)\b/.test(text);
   const dub = !portugal && (explicitDub || (pt && !subtitleOnly && (!sub || dual)));
-  const kind = dub ? 'dub' : sub ? 'leg' : 'unknown';
-  return { kind, height, dual };
+  const kind = dub&&!tracks?.includes('pt-PT') ? 'dub' : sub ? 'leg' : 'unknown';
+  return {kind,height,dual:dual||new Set(tracks).size>1};
 }
 
 function identity(s) {
@@ -62,11 +64,14 @@ function audioCard(s,kind,dual,mode) {
   let text,rank=audio.length?2:1;
   if(kind==='dub'||kind==='leg'){
     text=kind==='dub'?'Dublado':'Legendado';
-    if(!tracks&&s.infoHash&&!s.subtitles?.length)text+=' (provável)';
+    if(s.infoHash&&!s.subtitles?.length&&!(kind==='dub'?s._verified==='dub':s._subtitleAudio)){
+      text+=' (provável)';
+      rank=1;
+    }
   } else if(audio.length) {
     text=audio[0][0].toUpperCase()+audio[0].slice(1);
   } else {
-    const hint=!tracks&&(s._checkTitle?'Dual-audio':probableAudio(s));
+    const hint=!tracks&&(dual?'Dual-audio':probableAudio(s));
     if(!hint)rank=0;
     text=hint?hint[0].toUpperCase()+hint.slice(1)+' provável':'Confira o áudio';
   }
@@ -80,6 +85,7 @@ function audioCard(s,kind,dual,mode) {
   } else if(kind==='leg'&&audio.length)details.push('Áudio em '+audio[0]);
   else if(dual&&!tracks)details.push('Escolha o áudio ao assistir');
   if(subtitle)details.push('Legenda em português');
+  else if(mode==='leg'&&kind==='unknown')details.push('Busque legenda em português no Stremio');
   return {text,details,rank};
 }
 
@@ -103,11 +109,11 @@ export function selectStreams(batches, options) {
       const key = identity(s);
       if (!key) continue;
       const info = classify(s,cached.has(s.infoHash)?mode:undefined);
-      if(info.kind==='unknown' && !((episodes||s._audio) && s._unverified)) continue;
+      if(info.kind==='unknown'&&!(s._unverified&&(episodes||s._audio||cached.has(s.infoHash))))continue;
       let old = unique.get(key);
       // Um anúncio sem idioma não contradiz outro que identifica o áudio.
-      if(old&&info.kind==='unknown'&&s._checkTitle&&old.kind!=='unknown')continue;
-      if(old?.kind==='unknown'&&old.s._checkTitle&&info.kind!=='unknown')old=undefined;
+      if(old&&info.kind==='unknown'&&s._unverified&&old.kind!=='unknown')continue;
+      if(old?.kind==='unknown'&&old.s._unverified&&info.kind!=='unknown')old=undefined;
       // Contradictory labels for the exact same file are not a reliable choice.
       if (old && old.kind !== info.kind) { old.conflict = true; continue; }
       const seeds=Number.isSafeInteger(s._seeds)?s._seeds:-1;
@@ -122,8 +128,11 @@ export function selectStreams(batches, options) {
   }
   const results = [];
   for (const kind of priority==='leg'?['leg','dub','unknown']:['dub','leg','unknown']) {
-    if (mode !== 'todos' && mode !== kind) continue;
+    const alternative=mode==='leg'&&kind==='unknown'&&options.externalSubs&&!results.length;
+    if (mode !== 'todos' && mode !== kind&&!alternative) continue;
     const eligibleRows = [...unique.values()].filter(x => !x.conflict && x.kind === kind &&
+      (!alternative||cached.has(x.s.infoHash)&&(!x.s._audio||x.s._audio.audio.some(code=>
+        !languageName(code)||(!/^pt(?:-|$)/.test(code)&&(!x.s._original||code.split('-')[0]===x.s._original))))) &&
       (kind!=='unknown'||!results.length||cached.has(x.s.infoHash)&&x.s._audio?.audio.includes(x.s._original)) &&
       eligible(x,x.s,options))
       .map(x=>({...x,card:audioCard(x.s,kind,x.dual,mode)}))
@@ -143,7 +152,7 @@ export function selectStreams(batches, options) {
       seen.add(key);
       return true;
     }).slice(0,maxPerGroup||undefined);
-    const direct=group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup||undefined);
+    const direct=alternative?[]:group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup||undefined);
     for (const { s,height,dual,label,seeds,accelerated,card } of [
       ...fast.map(x=>({...x,accelerated:true})),...direct
     ]) {

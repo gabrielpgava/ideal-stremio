@@ -114,7 +114,7 @@ test('Os filtros nativos têm IDs, catálogos e fontes independentes na mesma in
     const m=await (await get('manifest')).json();
     assert.equal(m.id,'com.idealopposite.stremio.'+mode);
     assert.equal(m.name,'Ideal • '+language);
-    assert.equal(m.version,'0.7.0');
+    assert.equal(m.version,'0.7.1');
     assert.deepEqual(m.catalogs.map(x=>x.id),[catalog]);
     assert.deepEqual(m.resources[1],{name:'stream',types:['movie','series'],idPrefixes:['tt']});
     assert.equal((await get('catalog/movie/'+other)).status,404);

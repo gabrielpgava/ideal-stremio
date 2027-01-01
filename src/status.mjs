@@ -3,7 +3,7 @@ import {readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {catalogCache} from './catalog-cache.mjs';
 
-export const version='0.7.0';
+export const version='0.7.1';
 function release(){
   try{
     const text=readFileSync(new URL('./.release',import.meta.url),'utf8').trim();
@@ -46,7 +46,7 @@ export function catalogStatus(directory){
 <dl><div><dt>Filmes</dt><dd>${fmt(movies)}</dd></div>
 <div><dt>Séries</dt><dd>${fmt(series.size)}</dd></div>
 <div><dt>Episódios</dt><dd>${fmt(episodes)}</dd></div></dl>
-<p>Cada série conta uma vez a partir do primeiro episódio em cache. O Ideal confirma a disponibilidade no TorBox ao abrir a ficha.</p></section>
+<p>Esses números contam fichas indexadas. Para encontrar vídeos, abra as fileiras do Ideal por idioma. O addon verifica o arquivo no TorBox de cada conta ao abrir a ficha.</p></section>
 <section><h2>Varredura do catálogo</h2>
 <dl><div><dt>Fichas percorridas</dt><dd>${fmt(s?.processed??0)}</dd></div>
 <div><dt>${ready?'Última hora':'Desde o início da medição'}</dt><dd>${fmt(rate)}</dd></div>

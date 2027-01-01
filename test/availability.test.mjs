@@ -91,3 +91,23 @@ test('Reutiliza o índice durante a renovação, revalida o cache e tenta de nov
   assert.deepEqual(await get('dub'),[]);
   assert.equal(s.lookups.length,3);
 });
+
+test('As fileiras usam o índice público com validação por arquivo e por episódio',async()=>{
+  const meta={id:'tt1000001',name:'Jardim'};
+  const box={status:()=>({state:'ready'}),annotate:trackStore().annotate,
+    catalogFiles:async(k,ids,episodes)=>{
+      assert.deepEqual(ids,[hash]);
+      if(episodes)assert.equal(episodes.get(hash),meta.id+':1:1');
+      return new Map([[hash,{name:'Jardim.1080p.mkv',size:2048}]]);
+    }};
+  const shelf=shelves(async()=>Response.json([]),feature,box,async()=>[meta],key=>{
+    assert.ok(['movie/'+meta.id,'series/'+meta.id+':1:1'].includes(key));
+    return {batches:[{streams:[{title:'Jardim Dublado 1080p',infoHash:hash}]}]};
+  });
+  for(const catalog of ['ready','series','open']){
+    const [first]=await shelf.list('dub',{...options,catalog});
+    assert.match(first.description,/Dublado \(provável\).*TorBox/);
+    if(catalog==='series')assert.match(first.description,/T1 E1/);
+  }
+  assert.deepEqual(await shelf.list('dub',{...options,catalog:'ready',maxGB:0.0000001}),[]);
+});
