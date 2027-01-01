@@ -277,3 +277,18 @@ test('Diagnóstico local exige administrador e resume o cache sem expor arquivos
   assert.notEqual(failed.status,200);
   assert.equal((await failed.json()).total,undefined);
 });
+
+test('Uma falha de arquivo não esconde os demais episódios do pacote nem bloqueia para sempre',async t=>{
+  const c=setup(t),request=c.request;
+  const files=[1,2].map(i=>({id:i,name:'Jardim.S01E0'+i+'.mkv'}));
+  const box=torBox({...c,request:(u,o)=>u.pathname?.endsWith('checkcached')?ok([{hash,files}]):request(u,o)});
+  await box.configure('save',key);
+  const id='tt1234567:1:1';
+  const ref=box.ticket(hash,id,'https://example.test',true,files[0]).split('/').pop();
+  c.files=[files[1]];
+  assert.equal(await box.play(ref),null);
+  assert.equal((await box.inspect([hash],id)).size,0);
+  assert.equal((await box.inspect([hash],'tt1234567:1:2')).get(hash).id,2);
+  c.now+=120001;
+  assert.equal((await box.inspect([hash],id)).get(hash).id,1);
+});

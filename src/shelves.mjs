@@ -73,7 +73,7 @@ export function shelves(request,feature,box,discover=discovery(request),read) {
     const rows=candidates.sort((a,b)=>a.rank-b.rank||b.s._seeds-a.s._seeds).slice(0,96);
     if(!rows.length)return [];
     for(const {s,id} of rows)episodes.set(s.infoHash,id);
-    const files=await box.catalogFiles(type+kind,[...episodes.keys()],series?episodes:undefined);
+    const files=await box.catalogFiles(type+kind,[...episodes.keys()],episodes);
     const metas=new Map();
     for(const {meta,id,s} of rows){
       const file=files.get(s.infoHash);

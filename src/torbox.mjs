@@ -39,7 +39,8 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
   const tracks=trackStore(directory);
   const library=libraryIndex(directory,clock);
   const quota=audioQuota(directory,clock);
-  const tickets=new Map(), pending=new Map(),blocked=new Set();
+  const tickets=new Map(), pending=new Map(),blocked=new Map();
+  const isBlocked=(hash,id)=>blocked.get(hash+'/'+id)>clock();
   let state,probe,revision=0;
   if(path) {
     try {
@@ -177,8 +178,9 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
         if(verifiedUntil<=clock())return new Map();
         for(const item of await sharedQuery(ids.slice(i,i+24),true)){
           report?.cached.add(item.hash.toLowerCase());
-          const file=episodeFile(item.files,id instanceof Map?id.get(item.hash.toLowerCase()):id);
-          if(file&&!blocked.has(item.hash.toLowerCase())) found.set(item.hash.toLowerCase(),file);
+          const hash=item.hash.toLowerCase(),mediaId=id instanceof Map?id.get(hash):id;
+          const file=episodeFile(item.files,mediaId);
+          if(file&&!isBlocked(hash,mediaId))found.set(hash,file);
         }
       }
       guard(rev);
@@ -281,8 +283,9 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
   }
   function blockInvalid(entry,error){
     if(error?.message==='invalid video'||entry.stage==='arquivo') {
-      if(blocked.size>=1024) blocked.delete(blocked.values().next().value);
-      blocked.add(entry.hash);
+      if(blocked.size>=1024) blocked.delete(blocked.keys().next().value);
+      // Uma falha temporária em um episódio não invalida a temporada inteira.
+      blocked.set(entry.hash+'/'+entry.id,clock()+2*minute);
       catalogCache.clear();
     }
   }
@@ -314,7 +317,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       guard(rev);
       if(!quota.enabled()||!await verify())return;
       guard(rev);
-      const wanted=candidates.filter(x=>!tracks.read(x.hash,id)&&!blocked.has(x.hash));
+      const wanted=candidates.filter(x=>!tracks.read(x.hash,id)&&!isBlocked(x.hash,id));
       if(!wanted.length)return;
       if(recent.size>=96)recent.delete(recent.keys().next().value);
       recent.set(id,clock()+2*minute);
@@ -324,7 +327,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
       for(const {hash,expected,allowNew} of wanted){
         guard(rev);
         if(count>=4||verifiedUntil<=clock()||!quota.enabled())break;
-        if(tracks.read(hash,id)||blocked.has(hash))continue;
+        if(tracks.read(hash,id)||isBlocked(hash,id))continue;
         const registered=byHash.get(hash);
         if(!registered&&(!allowNew||!quota.reserve(id,hash,false)))continue;
         count++;
@@ -337,7 +340,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
   }
   async function play(ref) {
     const entry=tickets.get(ref);
-    if(!entry||entry.until<=clock()||!await verify()||tickets.get(ref)!==entry) return null;
+    if(!entry||entry.until<=clock()||isBlocked(entry.hash,entry.id)||!await verify()||tickets.get(ref)!==entry) return null;
     if(entry.fresh>clock()) return entry.url;
     if(!entry.work) entry.work=resolve(entry,revision).then(url=>{
       entry.fresh=clock()+5*minute; entry.url=url; return url;
@@ -373,7 +376,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
   async function media(ref,range,method,signal) {
     if(range&&!/^bytes=(?:[0-9]{1,15}-[0-9]{0,15}|-[0-9]{1,15})$/.test(range))return null;
     const target=await play(ref),entry=tickets.get(ref);
-    if(!target||!entry?.report?.video||blocked.has(entry.hash))return null;
+    if(!target||!entry?.report?.video||isBlocked(entry.hash,entry.id))return null;
     const {format,total}=entry.report;
     const headers={'Content-Type':format==='MKV'?'video/x-matroska':'video/mp4',
       'Content-Disposition':'inline; filename="ideal.'+(format==='MKV'?'mkv':'mp4')+'"',

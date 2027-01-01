@@ -106,3 +106,11 @@ test('Sem legenda interna, só oferece alternativa do cache e orienta a busca no
   store.store(hash,id,{audio:['en'],subtitles:['pt']});
   assert.match(streams([entry],store,options)[0].name,/Legendado/);
 });
+
+test('Português com região, português genérico e anúncio sem idioma têm prioridades diferentes',()=>{
+  const store=trackStore();
+  const items=['a','b','c'].map(c=>({...entry,title:'Jardim Dublado 1080p',infoHash:c.repeat(40)}));
+  ['und','pt','pt-BR'].forEach((code,i)=>store.store(items[i].infoHash,id,{audio:[code],subtitles:[]}));
+  const list=streams(items,store,{mode:'dub',playback:h=>'https://example.test/'+h[0]});
+  assert.deepEqual(list.filter(s=>s.url).map(s=>s.url.at(-1)),['c','b','a']);
+});

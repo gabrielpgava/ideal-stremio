@@ -61,12 +61,13 @@ function audioCard(s,kind,dual,mode) {
   const audio=[...new Set((tracks?.audio??[]).map(languageName).filter(Boolean))];
   const subtitle=tracks?.subtitles.some(x=>x==='pt'||x==='pt-BR');
   const details=[];
-  let text,rank=audio.length?2:1;
+  let text,rank=audio.length?3:1;
   if(kind==='dub'||kind==='leg'){
     text=kind==='dub'?'Dublado':'Legendado';
     if(s.infoHash&&!s.subtitles?.length&&!(kind==='dub'?s._verified==='dub':s._subtitleAudio)){
       text+=' (provável)';
-      rank=1;
+      // Português sem região é mais informativo que um anúncio, mas não comprova PT-BR.
+      rank=kind==='dub'&&tracks?.audio.includes('pt')?2:1;
     }
   } else if(audio.length) {
     text=audio[0][0].toUpperCase()+audio[0].slice(1);

@@ -97,7 +97,7 @@ test('As fileiras usam o índice público com validação por arquivo e por epis
   const box={status:()=>({state:'ready'}),annotate:trackStore().annotate,
     catalogFiles:async(k,ids,episodes)=>{
       assert.deepEqual(ids,[hash]);
-      if(episodes)assert.equal(episodes.get(hash),meta.id+':1:1');
+      assert.equal(episodes.get(hash),meta.id+(k.startsWith('series')?':1:1':''));
       return new Map([[hash,{name:'Jardim.1080p.mkv',size:2048}]]);
     }};
   const shelf=shelves(async()=>Response.json([]),feature,box,async()=>[meta],key=>{
