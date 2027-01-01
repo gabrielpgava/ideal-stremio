@@ -154,8 +154,14 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
   async function sharedQuery(ids,withFiles) {
     const rev=revision;
     const k=rev+':'+withFiles+':'+ids.join(',');
+    // Uma ficha pode chegar enquanto as quatro fileiras da Home estão carregando.
+    if(!pending.has(k)&&pending.size>=4){
+      await Promise.race(pending.values()).catch(()=>{});
+      guard(rev);
+      if(verifiedUntil<=clock())throw miss;
+    }
     if(!pending.has(k)) {
-      if(pending.size>=4) throw miss;
+      if(pending.size>=4)throw miss;
       pending.set(k,query(rev,ids,withFiles).finally(()=>pending.delete(k)));
     }
     const result=await pending.get(k);

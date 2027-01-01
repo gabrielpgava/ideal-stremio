@@ -297,3 +297,11 @@ test('Uma falha de arquivo não esconde os demais episódios do pacote nem bloqu
   c.now+=120001;
   assert.equal((await box.inspect([hash],id)).get(hash).id,1);
 });
+
+test('A ficha espera uma vaga quando quatro consultas estão em andamento',async t=>{
+  const c=setup(t);
+  await c.box.configure('save',key);
+  const files=await Promise.all(['1','2','3','4','b','b'].map(x=>c.box.inspect([x.repeat(40)],'tt1234567')));
+  assert.deepEqual(files.map(x=>x.size),[0,0,0,0,1,1]);
+  assert.equal(c.calls.filter(x=>x==='checkcached').length,6);
+});

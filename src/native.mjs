@@ -16,10 +16,19 @@ export async function resolveTitle(request,type,id,share=(_,run)=>run()) {
   if (type==='series' && (!season || !episode)) return null;
   if (id===feature.id && type==='movie') return {name:feature.name,year:2010,imdb};
   const [entry,translation]=await Promise.all([
-    share('title',async()=>(await get(request,'https://v3.sg.media-imdb.com/suggestion/t/'+imdb+'.json')).d?.find(x=>x.id===imdb)),
+    share('title',async()=>{
+      const data=await get(request,'https://v3.sg.media-imdb.com/suggestion/t/'+imdb+'.json',{},'json',1600).catch(()=>null);
+      const hit=data?.d?.find?.(x=>x?.id===imdb);
+      if(typeof hit?.l==='string'&&hit.l.trim()&&Number.isInteger(hit.y))return hit;
+      const {meta}=await get(request,'https://v3-cinemeta.strem.io/meta/'+type+'/'+imdb+'.json')
+        .catch(err=>{if(!data)throw err;return {};});
+      if(meta?.id!==imdb||meta.type!==type)return;
+      const year=/^(\d{4})\b/.exec(meta.releaseInfo??meta.year);
+      if(year)return {l:meta.name,y:+year[1]};
+    }),
     share('aliases',()=>localized(request,imdb)).catch(()=>({aliases:[]}))
   ]);
-  if (!entry?.l || !Number.isInteger(entry.y) || entry.l.length>185) return null;
+  if (typeof entry?.l!=='string'||!entry.l.trim()|| !Number.isInteger(entry.y) || entry.l.length>185) return null;
   const aliases=[...translation.aliases],original=translation.original;
   const translations={tt33043892:'Dexter: Ressurreição',tt0111161:'Um Sonho de Liberdade'};
   if(translations[imdb]) aliases.unshift(translations[imdb]);
@@ -117,7 +126,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
       pending.set(key,work);
     }
     // Reuse only index metadata. Every stream request still checks the actual files.
-    return previous&&mode&&!cached.empty.has(mode)?previous:pending.get(key);
+    return previous&&mode&&mode!=='warm'&&!cached.empty.has(mode)?previous:pending.get(key);
   }
   const queue=[];
   let warming=false,timer,nextBackground=0;
@@ -145,7 +154,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
         const {type,id}=queue.shift();
         if(pending.has(type+'/'+id)||cache.get(type+'/'+id)?.until>Date.now())continue;
         if(type==='series')nextBackground=Date.now()+5000;
-        try {await lookup(type,id);} catch { /* A ficha pode tentar de novo. */ }
+        try {await lookup(type,id,'warm');} catch { /* A ficha pode tentar de novo. */ }
       }
     } finally {warming=false;}
   }
@@ -161,7 +170,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
     if(next.length)void warm([next[0]],2);
     void warm([...next.slice(1),...ids.slice(0,pos).reverse()].slice(0,24),-1);
   }
-  async function resolve(type,id,options){
+  async function resolve(type,id,options,refreshed){
     const fixed = type==='movie' && id===feature.id ? openFilm() : [];
     if (fixed.length && options.ceiling<872) fixed.shift();
     if(type==='movie'&&shelf) {
@@ -172,8 +181,13 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
     options={...options,episodes:type==='series',episode:season&&number?'T'+Number(season)+' E'+Number(number):''};
     const report=options.diagnose?{cached:new Set(),warm:cache.get(type+'/'+id)?.until>Date.now()}:null;
     const registered=torbox?.registeredMedia?.(id);
-    let dynamic,searchError;
-    try { dynamic=await lookup(type,id,options.mode); }
+    const key=type+'/'+id;
+    let dynamic,searchError,refresh;
+    try {
+      const source=refreshed??lookup(type,id,options.mode);
+      if(!refreshed&&Array.isArray(source))refresh=pending.get(key);
+      dynamic=await source;
+    }
     catch(err) { searchError=err; dynamic=[]; }
     const recovered=new Set();
     const saved=await registered;
@@ -196,7 +210,6 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
     const hashes=[...recovered,...inspect.sort((a,b)=>Number(!!a._unverified)-Number(!!b._unverified)||
       Number(!!b._pack)-Number(!!a._pack)||b._seeds-a._seeds).map(x=>x.infoHash)];
     const files=await torbox.inspect([...new Set(hashes)],id,report);
-    if(options.analyze&&type==='series')void prepareSeries(id);
     batches=batches.map(b=>({...b,streams:b.streams.flatMap(s=>{
       return checkedStream(s,files.get(s.infoHash));
     })}));
@@ -213,6 +226,14 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
         sources:[...fixed,...dynamic].map((b,i)=>({label:b.label,...summary(b.streams,batches[i].streams)}))
           .filter(b=>b.candidates)};
     }
+    const result=selectStreams(batches,{...options,cached:new Set(files.keys()),
+      playback:(hash,strict)=>options.preview?'preview':torbox.ticket(hash,id,options.origin,strict,files.get(hash),recovered.has(hash))})
+      .filter(s=>!s.infoHash&&!s.externalUrl);
+    if(!result.length&&refresh){
+      const fresh=await refresh;
+      if(fresh!==dynamic)return resolve(type,id,options,fresh);
+    }
+    if(options.analyze&&type==='series')void prepareSeries(id);
     if(options.analyze&&id!==feature.id&&torbox.automatic){
       const candidates=new Map();
       for(const {streams} of batches)for(const s of streams){
@@ -229,10 +250,7 @@ export function nativeResolver(request=fetch,torbox,shelf,popular) {
       }
       void torbox.automatic(id,[...candidates.values()].sort((a,b)=>b.priority-a.priority||b.seeds-a.seeds));
     }
-    const result=selectStreams(batches,{...options,cached:new Set(files.keys()),
-      playback:(hash,strict)=>options.preview?'preview':torbox.ticket(hash,id,options.origin,strict,files.get(hash),recovered.has(hash))})
-      .filter(s=>!s.infoHash&&!s.externalUrl);
-    const entry=cache.get(type+'/'+id);
+    const entry=cache.get(key);
     if(!result.length&&entry?.batches===dynamic){
       entry.empty.add(options.mode);
       entry.until=Math.min(entry.until,Date.now()+30000);

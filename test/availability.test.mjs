@@ -26,7 +26,7 @@ test('A prateleira da VPS exclui arquivos ausentes, inseguros, incompatíveis ou
   assert.deepEqual((await shelf.list('dub',options)).map(m=>m.name),['Sintel']);
 });
 
-function resolver() {
+function resolver(popular) {
   const state={queries:[],lookups:[],tickets:0,inspections:0,active:true};
   const request=async u=>{
     if(u.hostname==='v3.sg.media-imdb.com'){
@@ -48,7 +48,7 @@ function resolver() {
     status:()=>({state:state.active?'ready':'paused'}),
     inspect:async ids=>{state.inspections++;return state.active&&ids.includes(hash)?new Map([[hash,{name:'Jardim.2025.mkv'}]]):new Map()},
     ticket:()=>options.origin+'/play/'+(++state.tickets)
-  });
+  },null,popular);
   return state;
 }
 
@@ -110,4 +110,13 @@ test('As fileiras usam o índice público com validação por arquivo e por epis
     if(catalog==='series')assert.match(first.description,/T1 E1/);
   }
   assert.deepEqual(await shelf.list('dub',{...options,catalog:'ready',maxGB:0.0000001}),[]);
+});
+
+test('A primeira abertura recupera uma ficha antiga sem arquivo disponível',async()=>{
+  const old={title:'Jardim 2025 Legendado 1080p',infoHash:'b'.repeat(40)};
+  const s=resolver(()=>({batches:[{streams:[old]}],until:0,valid:Date.now()+60000}));
+  const get=()=>s.resolve('movie','tt1000001',{...options,mode:'leg'});
+  const results=await Promise.all([get(),get()]);
+  assert.deepEqual(results.map(x=>x.length),[1,1]);
+  assert.equal(s.lookups.length,1);
 });

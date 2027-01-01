@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {nativeResolver, matches, feature} from '../src/native.mjs';
+import {nativeResolver, matches, feature, resolveTitle} from '../src/native.mjs';
 import {app} from '../src/server.mjs';
 import {validateSettings} from '../src/providers.mjs';
 
@@ -114,7 +114,7 @@ test('Os filtros nativos têm IDs, catálogos e fontes independentes na mesma in
     const m=await (await get('manifest')).json();
     assert.equal(m.id,'com.idealopposite.stremio.'+mode);
     assert.equal(m.name,'Ideal • '+language);
-    assert.equal(m.version,'0.7.1');
+    assert.equal(m.version,'0.7.2');
     assert.deepEqual(m.catalogs.map(x=>x.id),[catalog]);
     assert.deepEqual(m.resources[1],{name:'stream',types:['movie','series'],idPrefixes:['tt']});
     assert.equal((await get('catalog/movie/'+other)).status,404);
@@ -122,4 +122,17 @@ test('Os filtros nativos têm IDs, catálogos e fontes independentes na mesma in
     const {streams}=await (await get('stream/movie/'+feature.id)).json();
     assert.ok(streams.length>0&&streams.every(s=>s.name.includes(language)&&!s.title&&!s.infoHash&&!s.externalUrl));
   }
+});
+
+test('Cinemeta recupera o título se o IMDb falhar, respeitando ID, tipo e ano inicial',async()=>{
+  const meta={id:'tt1234567',type:'series',name:'Jardim',releaseInfo:'2020–2023'};
+  const request=async u=>{
+    if(u.hostname==='v3-cinemeta.strem.io')return Response.json({meta});
+    throw Error('timeout');
+  };
+  const item=await resolveTitle(request,'series','tt1234567:3:7');
+  assert.equal(item.year,2020);
+  assert.equal(item.episode,'S03E07');
+  assert.equal(await resolveTitle(request,'series','tt1234568:3:7'),null);
+  assert.equal(await resolveTitle(request,'movie','tt1234567'),null);
 });
