@@ -305,3 +305,21 @@ test('A ficha espera uma vaga quando quatro consultas estão em andamento',async
   assert.deepEqual(files.map(x=>x.size),[0,0,0,0,1,1]);
   assert.equal(c.calls.filter(x=>x==='checkcached').length,6);
 });
+
+test('O proxy isola atalhos pequenos e pede exclusivamente o ID do vídeo',async t=>{
+  const c=setup(t),request=c.request;
+  const video={id:2,name:'film.mkv'},side={id:1,name:'site.url',size:152};
+  c.files=[video,side];c.file=2;
+  const box=torBox({...c,request:async(u,opts)=>u.pathname?.endsWith('checkcached')&&
+    u.searchParams.get('list_files')==='true'?ok([{hash,files:c.files}]):request(u,opts)});
+  await box.configure('save',key);
+  const inspect=()=>box.inspect([hash],'tt1234567');
+  const selected=(await inspect()).get(hash);
+  assert.equal(selected.id,2);
+  const url=box.ticket(hash,'tt1234567','https://example.test',false,selected);
+  assert.ok(await box.play(url.split('/').pop()));
+  for(const change of [{id:2},{size:4097},{name:'evil.exe.url'},{name:'film.mkv.url'},{name:'../site.url'}]){
+    c.files=[video,{...side,...change}];
+    assert.equal((await inspect()).size,0);
+  }
+});

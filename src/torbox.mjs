@@ -22,7 +22,7 @@ export function mediaHost(url) {
 
 import {episodeFile,filename} from './episodes.mjs';
 function video(files,id,strict) {
-  const file=episodeFile(files,id,strict);
+  const file=episodeFile(files,id,{proxy:true});
   if(!file||!idOK(file.id)) throw miss;
   return file;
 }
@@ -185,7 +185,7 @@ export function torBox({request=fetch,directory,clock=Date.now}={}) {
         for(const item of await sharedQuery(ids.slice(i,i+24),true)){
           report?.cached.add(item.hash.toLowerCase());
           const hash=item.hash.toLowerCase(),mediaId=id instanceof Map?id.get(hash):id;
-          const file=episodeFile(item.files,mediaId);
+          const file=episodeFile(item.files,mediaId,{proxy:true});
           if(file&&!isBlocked(hash,mediaId))found.set(hash,file);
         }
       }

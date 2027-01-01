@@ -37,22 +37,26 @@ export function filename(f) {
   return (f.short_name??f.name??f.filename??'').split(/[\\/]/).pop();
 }
 const video=/\.(mkv|mp4|m4v|webm)$/i;
-function safe(f) {
+function safe(f,proxy) {
   if(!f) return false;
   const names=[f.name,f.short_name,f.filename].filter(x=>x!=null);
+  // Somente o proxy pede um único vídeo por ID. Nunca abre ou entrega o atalho.
+  const shortcut=proxy&&Number.isInteger(f.size)&&f.size>0&&f.size<=4096&&
+    names.every(x=>typeof x==='string'&&/\.url$/i.test(x));
   if(!names.length||[...names,f.path??'folder'].some(x=>typeof x!=='string'||!x.trim()||
-    x!==x.trim()||suspicious(x)||/^(?:[\\/]|[a-z]:)|[. ]([\\/]|$)/i.test(x)))return false;
+    x!==x.trim()||suspicious(shortcut?x.replace(/\.url$/i,''):x)||/^(?:[\\/]|[a-z]:)|[. ]([\\/]|$)/i.test(x)))return false;
   const base=filename(f);
   if(names.some(x=>x.split(/[\\/]/).pop()!==base))return false;
   if(f.path&&/\.[a-z0-9]{2,5}$/i.test(f.path)&&f.path.split(/[\\/]/).pop()!==base)return false;
   if(f.size!=null&&(!Number.isSafeInteger(+f.size)||+f.size<=0))return false;
+  if(shortcut)return !video.test(base.slice(0,-4));
   if(!video.test(base))return /\.(?:srt|vtt|ass|ssa|sub|idx|nfo|txt|jpg|jpeg|png|sfv)$/i.test(base);
   if(video.test(base.slice(0,base.lastIndexOf('.'))))return false;
   return [f.mimetype,f.mime_type,f.mime,f.type].every(x=>x==null||
     /^(?:video|video\/(?:mp4|x-m4v|x-matroska|webm)|application\/octet-stream)$/i.test(x));
 }
-export function episodeFile(files,id) {
-  if(!Array.isArray(files)||!files.length||files.some(f=>!safe(f)))return null;
+export function episodeFile(files,id,{proxy=false}={}) {
+  if(!Array.isArray(files)||!files.length||files.some(f=>!safe(f,proxy)))return null;
   const ids=files.map(f=>f.id).filter(x=>x!=null);
   if(new Set(ids).size!==ids.length)return null;
   const [,season,number]=id.split(':');

@@ -136,10 +136,17 @@ function candidate(row,media,withTorBox) {
   if (!row || typeof row.title!=='string' || row.title.length>500 || suspicious(row.title) ||
       !/^[a-f0-9]{40}$/i.test(row.hash) || /^0+$/.test(row.hash) ||
       !Number.isSafeInteger(+row.seeds) || +row.seeds<0 ) return [];
-  const match=media.episode?episodeMatch(row.title,media):matches(row.title,media);
-  if(!match) return [];
   if(row.season!=null&&(row.season!==media.season||row.number!==media.number))return [];
-  if(row.files?.length&&!episodeFile(row.files,media.episode?[media.imdb,media.season,media.number].join(':'):media.imdb))return [];
+  const id=media.episode?[media.imdb,media.season,media.number].join(':'):media.imdb;
+  const indexed=row.files?.length&&episodeFile(row.files,id,{proxy:withTorBox});
+  if(row.files?.length&&!indexed)return [];
+  let match=media.episode?episodeMatch(row.title,media):matches(row.title,media);
+  if(!match&&withTorBox&&media.episode&&indexed&&episodeMatch(filename(indexed),media)==='episode'){
+    const range=/\bS(\d{1,3})E(\d{1,4})-E?(\d{1,4})\b/i.exec(row.title);
+    if(range&&+range[1]===media.season&&+range[2]<=media.number&&media.number<=+range[3]&&
+      episodeMatch(row.title.replace(range[0],media.episode),media)==='episode')match='pack';
+  }
+  if(!match)return [];
   const item={title:row.title,infoHash:row.hash.toLowerCase(),_sizeBytes:row.size,
     _seeds:Number(row.seeds),behaviorHints:{filename:row.title}};
   if (media.name==='Sintel' && media.year===2010 && !media.episode &&
@@ -223,7 +230,7 @@ async function csvSearch(request,m,name) {
 async function brazilian(request,m,name) {
   const data=name?await get(request,'https://torrent-indexer.darklyn.org/indexers/torrent-dos-filmes',
     {q:name,imdb:m.imdb,limit:50},'json',1500):
-    await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100});
+    await get(request,'https://torrent-indexer.darklyn.org/search',{q:m.imdb,limit:100},'json',4200);
   return data.results.slice(0,100).flatMap(x=>{
     const imdb=typeof x?.imdb==='string'&&x.imdb.match(/^(?:https:\/\/www\.imdb\.com\/(?:pt\/)?title\/)?(tt\d{5,12})\/?$/)?.[1];
     if(imdb!==m.imdb||(!m.episode&&Number(x.year)!==m.year)||
@@ -231,10 +238,20 @@ async function brazilian(request,m,name) {
        !Array.isArray(x.audio)||!x.audio.includes('Português')) return [];
     if(x.files!=null&&!Array.isArray(x.files))return [];
     let title=releaseTitle(x.title);
+    if(!m.episode&&!matches(title,m)){
+      const short=m.aliases?.filter(a=>a.includes(':')).map(a=>a.split(':')[0].trim()).find(a=>words(a).split(' ').length>=3&&
+        words(title).startsWith(words(a)+' '+m.year+' '));
+      if(short)title=m.name+' '+title.slice(title.indexOf(String(m.year)));
+    }
     // O índice acrescenta os idiomas ao título. Só as faixas podem confirmar a dublagem.
-    if(/\bdual\b/i.test(title)&&/\bbrazilian\b/i.test(title)&&
-       !/\b(?:subs?|subtitles?|legendas?|legendad[oa]s?|pt[. _-]?pt)\b/i.test(title)) title+=' Áudio PT-BR';
-    return [{title,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name,files:x.files?.map(f=>({name:f?.path}))}];
+    if(/\bbrazilian\b/i.test(title)&&
+       !/\b(?:subs?|subtitles?|legendas?|legendad[oa]s?|pt[. _-]?pt)\b/i.test(title)) {
+      if(x.audio.length>1&&!/\bdual\b/i.test(title))title+=' Dual';
+      title+=' Áudio PT-BR';
+    }
+    return [{title,hash:x.info_hash,seeds:x.seed_count,verifyName:!!name,files:x.files?.map(f=>({
+      name:f?.path,size:/^\d+ B$/.test(f?.size)?parseInt(f.size,10):undefined
+    }))}];
   });
 }
 export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
@@ -246,7 +263,7 @@ export async function indexes(request,m,withTorBox=false,share=(_,run)=>run()) {
     const pt=(br??m.name).replace(/[:!?]/g,'').trim();
     if(withTorBox) providers.push(['Índice brasileiro',async()=>{
       const rows=await share('br',()=>brazilian(request,m));
-      if(m.episode||rows.some(row=>candidate(row,m).length))return rows;
+      if(m.episode||rows.some(row=>candidate(row,m,true).length))return rows;
       return brazilian(request,m,pt);
     }]);
     providers.push(['The Pirate Bay BR',()=>bay(pt+' Dublado')]);

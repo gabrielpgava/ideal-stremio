@@ -11,12 +11,12 @@ const row={imdb:'https://www.imdb.com/pt/title/'+imdb+'/',year:'2026',
   details:'https://invalid.test/details',magnet_link:'magnet:invalid'};
 const prefs={mode:'todos',ceiling:1080,origin:'https://example.test'};
 const file={name:'Jardim.Azul.S02E03.1080p.DUAL.mkv',size:1073741824};
-function setup(rows,files=[file],html,dualHtml) {
+function setup(rows,files=[file],html,dualHtml,alias='Jardim Azul') {
   const store=trackStore();
   const state={calls:[],ids:[],tickets:[],store,files};
   const req=async(u,options)=>{
     if(u.hostname==='v3.sg.media-imdb.com')return Response.json({d:[{id:imdb,l:'Blue Garden',y:2025}]});
-    if(u.hostname==='query.wikidata.org')return Response.json({results:{bindings:[{name:{value:'Jardim Azul','xml:lang':'pt-br'},lang:{value:'en'}}]}});
+    if(u.hostname==='query.wikidata.org')return Response.json({results:{bindings:[{name:{value:alias,'xml:lang':'pt-br'},lang:{value:'en'}}]}});
     if(html&&u.hostname==='bitsearch.eu'&&u.searchParams.get('q')==='Blue Garden S02E03')
       return new Response(html);
     if(dualHtml&&u.hostname==='bitsearch.eu'&&u.searchParams.get('q')==='Blue Garden S02E03 DUAL')
@@ -207,4 +207,25 @@ test('Um limite de índice pausa apenas a origem atingida e respeita Retry-After
   now+=60000;
   await get(req,'https://a.test/search');
   assert.equal(n,3);
+});
+
+test('Filme com título curto e áudio brasileiro anunciado sem Dual permanece provável',async()=>{
+  const movie={...row,title:'O Jardim Azul 2025 1080p (brazilian, eng)',year:'2025'};
+  const s=setup([movie],[{name:'O.Jardim.Azul.2025.mkv'}],null,null,'O Jardim Azul: Uma História');
+  const get=()=>s.resolve('movie',imdb,{...prefs,mode:'dub'});
+  assert.match((await get())[0].name,/Dublado \(provável\)/);
+  s.store.store(hash,imdb,{audio:['en'],subtitles:['pt']});
+  assert.deepEqual(await get(),[]);
+});
+
+test('Pacote brasileiro com intervalo exige o episódio exato no índice e no TorBox',async()=>{
+  const files=[{path:file.name},{path:'SITE.url',size:'152 B'}];
+  const release={...row,title:row.title.replace('03','02-03'),files};
+  const s=setup([release]);
+  const get=()=>s.resolve('series',id,{...prefs,mode:'dub'});
+  assert.match((await get())[0].name,/Dublado/);
+  s.files=[{name:file.name.replace('03','02')}];
+  assert.deepEqual(await get(),[]);
+  for(const path of ['Outra.S02E03.mkv','Jardim.Azul.S02E02.mkv'])
+    assert.deepEqual(await setup([{...release,files:[{path}]}]).resolve('series',id,prefs),[]);
 });
