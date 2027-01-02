@@ -1,4 +1,5 @@
 export const profiles = { todos: 'Dublados e legendados', dub: 'Dublado', leg: 'Legendado' };
+export const resolutions = [4320,2160,1440,1080,720,576,480,360,240,144,-1,0];
 export const res = [480, 720, 1080, 2160];
 
 export function manifest(mode, ceiling, demo = false) {

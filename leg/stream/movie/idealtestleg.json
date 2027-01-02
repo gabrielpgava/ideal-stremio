@@ -1,7 +1,7 @@
 {
   "streams": [
     {
-      "name": "Ideal • Legendado\nYouTube",
+      "name": "Ideal • 🌎 Legendado\nYouTube",
       "description": "Disney+ Brasil",
       "ytId": "QUTRrn8G_bc",
       "behaviorHints": {
@@ -9,7 +9,7 @@
       }
     },
     {
-      "name": "Ideal • Legendado\nNavegador",
+      "name": "Ideal • 🌎 Legendado\nNavegador",
       "description": "Disney+ Brasil · Abrir no navegador",
       "externalUrl": "https://www.youtube.com/watch?v=QUTRrn8G_bc",
       "behaviorHints": {

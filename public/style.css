@@ -109,8 +109,6 @@ footer{text-align:center;font-size:.8125rem}
 #dashboard fieldset{margin-top:8px}
 #dashboard legend{font-size:1rem;margin:0}
 #dashboard .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px}
-#allowed{gap:4px 22px}
-#allowed label:has(:disabled){color:var(--muted);opacity:.65}
 #preview{border-left:3px solid var(--gold);background:var(--bg);padding:16px;border-radius:8px;white-space:pre-line}
 #preview::first-line{font-weight:700;color:var(--gold)}
 .catalog-row{flex-wrap:nowrap;padding:4px 0}
@@ -121,3 +119,32 @@ footer{text-align:center;font-size:.8125rem}
 #rotate{color:#ffc2b3}
 #tools,#dashboard{padding-block:18px}
 #tools details:last-child{margin-bottom:0}
+.quality-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:8px}
+.quality-row,.stepper{display:flex;align-items:center}
+.quality-row{border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:5px;color:var(--muted);flex-wrap:wrap}
+.quality-row:has(.toggle[aria-pressed=true]){background:#103239;border-color:#398478;color:var(--ink)}
+.quality-row button,.quality-row input[type=number]{background:transparent;border:0;padding:0;min-width:40px;font-size:1.25rem}
+.quality-row .toggle{flex:1;justify-content:flex-start;padding:0 6px;font-size:.94rem}
+.toggle span{border:2px solid var(--muted);width:20px;height:20px;border-radius:50%;line-height:16px}
+.toggle[aria-pressed=true] span{background:var(--mint);border-color:var(--mint);color:var(--bg)}
+.toggle[aria-pressed=true] span::before{content:'✓'}
+.stepper{margin-left:auto;background:var(--control);border-radius:10px}
+.stepper input[type=number]{appearance:textfield;width:48px;text-align:center;font-size:1rem;font-weight:650;background:var(--bg);border-radius:8px}
+.stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{appearance:none}
+.stepper :disabled{opacity:.38;cursor:default}
+.stepper .unlimited{border-left:1px solid var(--line);font-size:1.5rem}
+.stepper .unlimited[aria-pressed=true]{background:var(--mint);color:var(--bg)}
+.quality-row button:enabled:hover{background:#25505b;color:white}
+#extra-count{color:var(--mint);font-weight:500}
+#quality-note{color:var(--gold)}
+@media(max-width:46rem){
+  #presets{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  #presets button{padding:8px 2px;font-size:.875rem;line-height:1.6}
+  #dashboard>.actions:not(#presets) button{flex:auto}
+}
+@media(max-width:24rem){
+  #presets button{font-size:.8rem;flex-direction:column;gap:0}
+  .quality-row .toggle{padding:0 2px;gap:4px;font-size:.875rem}
+  #additional .toggle{flex-basis:100%}
+  #additional .stepper{width:100%;justify-content:space-evenly}
+}

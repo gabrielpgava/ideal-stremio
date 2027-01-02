@@ -27,20 +27,34 @@
 <div class="summary"><h2>Minha configuração</h2><span id="health"></span></div>
 <p id="overview"></p>
 <div class="actions" id="presets">
-<button type="button" data-max="720" data-size="5">Econômico</button>
-<button type="button" data-max="1080" data-size="10">Equilibrado</button>
-<button type="button" data-max="2160" data-size="40">Cinema</button>
+<button type="button" data-max="720" data-size="5"><span aria-hidden="true">🍃</span> Econômico</button>
+<button type="button" data-max="1080" data-size="10"><span aria-hidden="true">⚖️</span> Equilibrado</button>
+<button type="button" data-max="2160" data-size="40"><span aria-hidden="true">🎬</span> Cinema</button>
 </div>
-<details><summary>Qualidade e tamanho</summary>
-<div id="quality"></div>
+<details open><summary><span>📺 Resoluções e tamanho</span></summary>
+<p>Ative as resoluções que quer ver. A quantidade vale para cada idioma. Use ∞ para mostrar todas as opções.</p>
+<div id="allowed" class="quality-list"></div>
+<details id="extras"><summary><span>Mais resoluções <small id="extra-count"></small></span></summary>
+<div id="additional" class="quality-list"></div>
+<p>Em “Outras” entram resoluções como 900p. Sem resolução informada, até um vídeo 4K pode aparecer. Use o limite de tamanho para evitar arquivos pesados.</p>
+</details>
+<output id="quality-note" role="status"></output>
 <div class="grid">
 <label>Resolução preferida<select id="preferred"></select></label>
 <label>Tamanho máximo<select id="size"><option value="0">Livre</option><option>5 GB</option><option>10 GB</option><option>20 GB</option><option>40 GB</option></select></label>
-<label>Opções por idioma<select id="limit"><option>3</option><option>6</option><option>12</option><option value="0">Sem limite</option></select></label>
 </div>
-<fieldset><legend>Resoluções aceitas</legend><div id="allowed" class="actions"></div></fieldset>
-<label class="row"><input type="checkbox" id="fallback">Buscar uma resolução inferior se faltar o idioma</label>
-<p>O Ideal respeita o teto escolhido. Com limite de tamanho, arquivos TorBox sem tamanho conhecido ficam de fora.</p>
+<p>Com limite de tamanho, arquivos TorBox sem tamanho conhecido ficam de fora.</p>
+<template id="quality-row">
+<div class="quality-row">
+<button class="toggle" type="button"><span aria-hidden="true"></span><strong></strong></button>
+<div class="stepper">
+<button type="button">−</button>
+<input type="number" min="1" step="1" inputmode="numeric" required>
+<button type="button">+</button>
+<button type="button" class="unlimited" title="Sem limite">∞</button>
+</div>
+</div>
+</template>
 </details>
 <details><summary>Áudio e legendas</summary>
 <div id="audio-options"></div>
@@ -127,5 +141,5 @@
 </details>
 </section>
 <p class="bookmark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Salve esta página nos favoritos para voltar à mesma configuração.</p>
-<footer>Ideal Stremio · 0.7.6</footer>
+<footer>Ideal Stremio · 0.7.7</footer>
 </main></body></html>

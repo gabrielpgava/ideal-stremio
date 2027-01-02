@@ -1,10 +1,16 @@
+import {resolutions} from './profiles.mjs';
 const normalize = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 
 export function classify(stream,mode) {
   const text = [stream.name, stream.title, stream.description, stream.behaviorHints?.filename]
     .filter(s => typeof s === 'string').map(normalize).join('\n').replaceAll('_',' ');
-  const height = [...text.matchAll(/\b(2160|1080|720|576|480|360)p?\b|\b(4k|uhd|8k|4320p?)\b/g)]
-    .reduce((max, m) => Math.max(max, m[1] ? Number(m[1]) : /8k|4320/.test(m[2]) ? 4320 : 2160),0);
+  const labels={uhd:2160,'4k':2160,'8k':4320,'2k':1440,qhd:1440,fhd:1080};
+  const sizes=/\b(?:(\d{3,4})[pi](?:24|25|30|50|60)?|(\d{3,5})\s*[x×]\s*(\d{3,4})|(4320|2160|1440|1080|720|576|480|360)|(4k|uhd|8k|2k|qhd|fhd))\b/g;
+  let height=0;
+  for(const [,lines,width,rows,bare,label] of text.matchAll(sizes)){
+    const pixels=Number(lines||rows||bare||labels[label]);
+    height=Math.max(height,pixels,width>=7680?4320:width>=3840?2160:0);
+  }
   const sub = /\b(?:legendad[oa]s?|leg|subbed|sub(?:s)?[. -]?pt[. -]?br)\b|\[l\]/.test(text);
   const tracks=stream._audio?.audio;
   const incomplete=tracks?.some(code=>!languageName(code)||code==='pt');
@@ -96,12 +102,15 @@ export function eligible(info,stream,{ceiling,allowDual=true,maxGB}){
     (!maxGB||(!stream.infoHash&&!size)||(size>0&&size<=maxGB*1024**3));
 }
 
+const category=height=>resolutions.includes(height)?height:-1;
+
 export function selectedQuality(height,options){
+  if(options.limits)return options.qualities.includes(category(height));
   return !options.qualities||options.qualities.includes(height===576||height===360?480:height);
 }
 
 export function selectStreams(batches, options) {
-  const { mode, preferred, priority, style, maxPerGroup=5, includeZero=false, cached=new Set(), playback, episodes=false, episode='' }=options;
+  const { mode, preferred, priority, style, maxPerGroup=3, includeZero=false, cached=new Set(), playback, episodes=false, episode='' }=options;
   const unique = new Map();
   for (const { label, streams } of batches) {
     for (const s of streams) {
@@ -137,9 +146,9 @@ export function selectStreams(batches, options) {
       (kind!=='unknown'||!results.length||cached.has(x.s.infoHash)&&x.s._audio?.audio.includes(x.s._original)) &&
       eligible(x,x.s,options))
       .map(x=>({...x,card:audioCard(x.s,kind,x.dual,mode)}))
-      .sort((a,b)=>b.card.rank-a.card.rank || Number(b.height===preferred)-Number(a.height===preferred) || b.height-a.height ||
+      .sort((a,b)=>b.card.rank-a.card.rank || Number(category(b.height)===preferred)-Number(category(a.height)===preferred) || b.height-a.height ||
         Number(!!b.s._checkTitle)-Number(!!a.s._checkTitle) || b.seeds-a.seeds || Number(a.dual)-Number(b.dual));
-    const selected=eligibleRows.filter(x=>selectedQuality(x.height,options)||(!x.height&&!x.s.infoHash));
+    const selected=eligibleRows.filter(x=>selectedQuality(x.height,options)||(!options.limits&&!x.height&&!x.s.infoHash));
     const group=selected.length||!options.fallback?selected:eligibleRows.filter(x=>x.height>0&&x.height<preferred).slice(0,1);
     const seen=new Set();
     const fast=group.filter(({s})=>{
@@ -152,21 +161,28 @@ export function selectStreams(batches, options) {
       if(seen.has(key))return false;
       seen.add(key);
       return true;
-    }).slice(0,maxPerGroup||undefined);
-    const direct=alternative?[]:group.filter(x=>includeZero||(!x.s._pack&&x.seeds!==0)).slice(0,maxPerGroup||undefined);
+    });
+    const direct=alternative?[]:group.filter(x=>(!x.s.infoHash||!cached.has(x.s.infoHash))&&(includeZero||(!x.s._pack&&x.seeds!==0)));
+    const counts=new Map();
     for (const { s,height,dual,label,seeds,accelerated,card } of [
       ...fast.map(x=>({...x,accelerated:true})),...direct
     ]) {
-      const quality = height ? height + 'p' : s.ytId || s.externalUrl ? 'YouTube' : 'Vídeo';
+      const bucket=category(height);
+      const limit=options.limits?.[bucket]??maxPerGroup;
+      const count=counts.get(bucket)||0;
+      if(limit&&count>=limit)continue;
+      counts.set(bucket,count+1);
+      const quality = height===2160?'4K':height===4320?'8K':height?height+'p':'Resolução desconhecida';
       const size = Number(s.behaviorHints?.videoSize ?? s._sizeBytes);
       const suggested=accelerated&&!results.length&&(fast.length>1||(mode==='todos'&&s._verified==='dub'));
-      const info = [suggested?'Sugestão':'',episode,
-        size>0&&Number.isFinite(size)?(size/1073741824).toFixed(2).replace('.',',')+' GB':'',
+      const info = [suggested?'⭐ Sugestão':'',episode?'🎬 '+episode:'',
+        size>0&&Number.isFinite(size)?('💾 '+(size<1073741824?Math.ceil(size/1048576)+' MB':(size/1073741824).toFixed(2).replace('.',',')+' GB')):'',
         !accelerated&&seeds>=0?seeds+(seeds===1?' fonte':' fontes'):'',
         accelerated?'':label,s.externalUrl?'Abrir no navegador':''].filter(Boolean).join(' · ');
-      const description = [info,card.details.join(' · ')].filter(Boolean).join('\n');
-      const item = {name: 'Ideal • ' + card.text + '\n' + quality, description};
-      if(style==='compact')item.description=card.details.join(' · ');
+      const detailsText=card.details.map(x=>(/^(Legenda|Busque)/.test(x)?'💬 ':'🔊 ')+x).join(' · ');
+      const description = [info,detailsText].filter(Boolean).join('\n');
+      const item = {name: 'Ideal • ' + (kind==='dub'?'🇧🇷 ':kind==='leg'?'🌎 ':'🔊 ') + card.text + '\n' + quality, description};
+      if(style==='compact')item.description=detailsText;
       if(style==='detailed'){
         const file=s.behaviorHints?.filename||'';
         const format=s._audio?.format||String(file).match(/\.(mkv|webm|mp4|m4v)$/i)?.[1].toUpperCase();
@@ -194,7 +210,7 @@ export function selectStreams(batches, options) {
         delete item.fileIdx;
         delete item.sources;
         item.url=playback(s.infoHash,!!s._pack);
-        item.name+=' • TorBox';
+        item.name+=' • ⚡ TorBox';
         item.behaviorHints.bingeGroup+='-torbox';
         item.behaviorHints.notWebReady=true;
       }

@@ -1,3 +1,4 @@
+import {resolutions} from '../src/profiles.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,statSync} from 'node:fs';
@@ -27,12 +28,12 @@ test('O idioma pode recuperar uma qualidade menor sem romper limites ou repetir 
   assert.equal(choose(rows,{...p,maxGB:0}).length,3);
 });
 
-test('Ordena por áudio confirmado e qualidade preferida e limita as opções por idioma',()=>{
+test('Ordena por áudio confirmado e qualidade preferida e limita as opções por resolução e idioma',()=>{
   const rows=[1,2,3,4,5].map(i=>item(i,'Dublado 1080p'));
   rows.push(item(6,'Dublado 720p'),{...item(7,'480p'),_audio:{audio:['pt-BR'],subtitles:[],format:'MKV',codec:'AVC'},_verified:'dub'});
   const p={preferred:720,style:'detailed'};
   const list=choose(rows,p);
-  assert.equal(list.length,3);
+  assert.equal(list.length,5);
   assert.match(list[0].name,/480p/);
   assert.match(list[0].description,/português do Brasil · H.264 · MKV/);
   assert.match(list[1].name,/720p/);
@@ -111,4 +112,29 @@ test('Listas temáticas compartilham dados públicos e disponibilidade exige arq
   assert.equal(calls,2);
   files.clear();
   assert.deepEqual(await list('ready'),[]);
+});
+
+test('Cada idioma recebe três opções por resolução, sem repetir arquivos',()=>{
+  const streams=['Dublado','Legendado'].flatMap(lang=>['4K','1080p','720p'].flatMap(q=>
+    Array.from({length:4},(_,i)=>({title:lang+' '+q,url:'https://example.org/'+lang+'/'+q+'/'+i+'.mp4'}))));
+  const list=choose([...streams,...streams],{ceiling:2160,qualities:[2160,1080,720]});
+  assert.equal(list.length,18);
+  assert.equal(new Set(list.map(s=>s.url)).size,18);
+  for(const name of new Set(list.map(s=>s.name)))assert.equal(list.filter(s=>s.name===name).length,3);
+});
+
+test('Limites personalizados separam outras, desconhecidas e resoluções baixas',()=>{
+  const {maxPerGroup,...base}=defaults;
+  const limits=Object.fromEntries(resolutions.map(q=>[q,1]));
+  limits[720]=2;
+  limits[0]=0;
+  const p=validate({...base,limits,ceiling:9999,preferred:720,qualities:[720,360,240,144,-1,0],fallback:false});
+  const streams=['4K','3840x2160','3840×1600','2160p60','8K','1440p','576p','480p','360p','240p','144p','900p','800p',
+    '720p','720p','720p','','',''].map((q,i)=>({title:'Dublado '+q,url:'https://example.org/'+i+'.mp4'}));
+  const names=choose(streams,p).map(x=>x.name.split('\n')[1]);
+  assert.deepEqual(names,['720p','720p','900p','360p','240p','144p',...Array(3).fill('Resolução desconhecida')]);
+  assert.deepEqual(choose(streams.filter(x=>!x.title.includes('720')),validate({...p,ceiling:720,qualities:[720]})),[]);
+  for(const value of [-1,1.5,'1',null])assert.throws(()=>validate({...p,limits:{...limits,720:value}}));
+  assert.throws(()=>validate({...p,limits:{}}));
+  assert.throws(()=>validate({...p,fallback:true}));
 });

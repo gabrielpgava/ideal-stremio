@@ -1,7 +1,7 @@
 {
   "streams": [
     {
-      "name": "Ideal • Dublado\nYouTube",
+      "name": "Ideal • 🇧🇷 Dublado\nYouTube",
       "description": "Disney+ Brasil",
       "ytId": "TkmbIPyNSFQ",
       "behaviorHints": {
@@ -9,7 +9,7 @@
       }
     },
     {
-      "name": "Ideal • Dublado\nNavegador",
+      "name": "Ideal • 🇧🇷 Dublado\nNavegador",
       "description": "Disney+ Brasil · Abrir no navegador",
       "externalUrl": "https://www.youtube.com/watch?v=TkmbIPyNSFQ",
       "behaviorHints": {

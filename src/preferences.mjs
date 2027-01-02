@@ -1,7 +1,7 @@
 import {existsSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {randomUUID} from 'node:crypto';
-import {res} from './profiles.mjs';
+import {res,resolutions} from './profiles.mjs';
 
 export const catalogs={
   language:'Por idioma',top:'Em alta',new:'Lançamentos',digital:'Cinema em casa',
@@ -13,11 +13,18 @@ export const defaults={ceiling:1080,preferred:1080,qualities:[480,720,1080],fall
 
 export function validate(p){
   const subset=(a,values)=>Array.isArray(a)&&a.length<=values.length&&new Set(a).size===a.length&&a.every(x=>values.includes(x));
-  if(!p||Object.keys(p).length!==Object.keys(defaults).length||
-    !res.includes(p.ceiling)||!subset(p.qualities,res)||!p.qualities.includes(p.preferred)||
+  const custom=p&&Object.hasOwn(p,'limits');
+  const values=custom?resolutions:res;
+  const validLimits=custom?
+    p.limits&&typeof p.limits==='object'&&!Array.isArray(p.limits)&&
+    Object.keys(p.limits).length===values.length&&values.every(q=>Number.isSafeInteger(p.limits[q])&&p.limits[q]>=0):
+    [3,6,12,0].includes(p?.maxPerGroup);
+  if(!p||!validLimits||Object.keys(p).length!==Object.keys(defaults).length||
+    !subset(p.qualities,values)||!p.qualities.includes(p.preferred)||
+    (custom?p.fallback||p.ceiling!==Math.max(...p.qualities,p.qualities.includes(-1)?9999:0):!res.includes(p.ceiling))||
     p.qualities.some(q=>q>p.ceiling)||typeof p.fallback!=='boolean'||typeof p.allowDual!=='boolean'||
     !['dub','leg'].includes(p.priority)||![0,5,10,20,40].includes(p.maxGB)||
-    ![3,6,12,0].includes(p.maxPerGroup)||!['compact','standard','detailed'].includes(p.style)||
+    !['compact','standard','detailed'].includes(p.style)||
     !subset(p.catalogs,Object.keys(catalogs)))throw Error('Preferências inválidas');
   return p;
 }

@@ -11,7 +11,7 @@ import { readFileSync,existsSync,mkdirSync,writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { torBox } from './torbox.mjs';
 import {nativeResolver,feature} from './native.mjs';
-import { manifest } from './profiles.mjs';
+import { manifest,resolutions } from './profiles.mjs';
 import { resolver, validateSettings } from './providers.mjs';
 
 const html = readFileSync(new URL('../public/configure.html',import.meta.url));
@@ -123,7 +123,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
         let input;
         try{input=JSON.parse(await readJSON(req));}catch{return send(400,{error:'Pedido inválido'});}
         const saved=prefs.read(profileId);
-        if(input?.action==='read')return send(200,{catalogs,defaults,saved});
+        if(input?.action==='read')return send(200,{catalogs,defaults,saved,resolutions});
         if(input?.action==='save'||input?.action==='rotate'){
           try{
             const next=prefs.save(profileId,input.settings,input.action==='rotate');
@@ -275,7 +275,7 @@ export function app(settings, request = fetch, {directory,owner,popular=false}={
           m.catalogs=catalogDefinitions(mode,options.catalogs);
           delete m.idPrefixes;
           const language={todos:'os dois idiomas',dub:'áudio em português do Brasil',leg:box?'legenda em português ou busca de legenda no player':'legendas em português'}[mode];
-          m.description='Filmes e séries com '+language+' até '+(ceiling===2160?'4K':ceiling+'p')+'. Se houver mais de um áudio, escolha a faixa no Stremio.';
+          m.description='Filmes e séries com '+language+(options.limits?' nas resoluções selecionadas':' até '+(ceiling===2160?'4K':ceiling+'p'))+'. Se houver mais de um áudio, escolha a faixa no Stremio.';
         }
         return send(200,m);
       }

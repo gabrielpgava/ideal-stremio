@@ -63,7 +63,7 @@ export function shelves(request,feature,box,discover=discovery(request),read) {
       const streams=entry.batches.flatMap(b=>b.streams).filter(s=>{
         if(options.only==='digital'&&(!/\bweb[ ._-]?(dl|rip)\b/i.test(s.title)||!(s._media?.year>=new Date().getFullYear()-1)))return false;
         const info=classify(s);
-        return info.height<=options.ceiling&&(kind==='todos'||info.kind===kind||info.dual||
+        return info.height<=options.ceiling&&(!options.limits||selectedQuality(info.height,options))&&(kind==='todos'||info.kind===kind||info.dual||
           (kind!=='dub'&&s._unverified));
       }).sort((a,b)=>Number(!!a._unverified)-Number(!!b._unverified)||b._seeds-a._seeds);
       for(const [rank,s] of [...new Map(streams.map(s=>[s.infoHash,s])).values()].slice(0,4).entries()){

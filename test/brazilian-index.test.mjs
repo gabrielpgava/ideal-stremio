@@ -41,7 +41,7 @@ test('O índice brasileiro fornece apenas metadados e respeita o arquivo exato, 
   const [card]=await s.resolve('series',id,prefs);
   assert.deepEqual(s.calls,[['https://torrent-indexer.darklyn.org/search?q='+imdb+'&limit=100','error',undefined]]);
   assert.deepEqual(s.tickets,[[hash,id]]);
-  assert.equal(card.name,'Ideal • Dublado (provável)\n1080p • TorBox');
+  assert.equal(card.name,'Ideal • 🇧🇷 Dublado (provável)\n1080p • ⚡ TorBox');
   assert.match(card.description,/T2 E3/);
   assert.doesNotMatch(JSON.stringify(card),/invalid|magnet|infoHash|\.darklyn/);
   for(const change of [{allowDual:false},{ceiling:720},{mode:'leg'}])
@@ -50,7 +50,7 @@ test('O índice brasileiro fornece apenas metadados e respeita o arquivo exato, 
   assert.deepEqual(await s.resolve('series',id,{...prefs,mode:'dub'}),[]);
   s.store.store(hash,id,{audio:['pt-BR','en'],subtitles:['pt-BR']});
   const [checked]=await s.resolve('series',id,prefs);
-  assert.equal(checked.name,'Ideal • Dublado\n1080p • TorBox');
+  assert.equal(checked.name,'Ideal • 🇧🇷 Dublado\n1080p • ⚡ TorBox');
   assert.equal(s.calls.length,1);
 });
 
@@ -103,7 +103,7 @@ test('A busca DUAL recupera uma edição omitida, sem duplicar a anterior nem pr
   assert.deepEqual(await get(1080),[]);
   const list=await get(2160);
   assert.equal(list.length,1);
-  assert.match(list[0].name,/Dublado\n2160p/);
+  assert.match(list[0].name,/Dublado\n4K/);
   assert.deepEqual(s.tickets,[[alt,id]]);
 });
 
@@ -118,7 +118,7 @@ test('O dual-audio exige o título no arquivo e só entra em Dublado após a lei
   assert.deepEqual(await s.resolve('series',id,{...prefs,mode:'dub'}),[]);
   s.store.store(alt,id,{audio:['en','pt-BR'],subtitles:[]});
   const [br]=await s.resolve('series',id,{...prefs,mode:'dub'});
-  assert.equal(br.name,'Ideal • Dublado\n1080p • TorBox');
+  assert.equal(br.name,'Ideal • 🇧🇷 Dublado\n1080p • ⚡ TorBox');
   assert.doesNotMatch(JSON.stringify(br),/magnet|infoHash|bitsearch/i);
   s.files=[{name:'Outra Serie S02E03.mkv'}];
   assert.deepEqual(await s.resolve('series',id,prefs),[]);
@@ -126,7 +126,7 @@ test('O dual-audio exige o título no arquivo e só entra em Dublado após a lei
   const both=setup([indexed],[file],html(hash)+html(alt));
   both.store.store(alt,id,{audio:['en'],subtitles:[]});
   const list=await both.resolve('series',id,prefs);
-  assert.deepEqual(list.map(x=>x.name.split('\n')[0]),['Ideal • Dublado (provável)','Ideal • Inglês']);
+  assert.deepEqual(list.map(x=>x.name.split('\n')[0]),['Ideal • 🇧🇷 Dublado (provável)','Ideal • 🔊 Inglês']);
   assert.deepEqual(both.tickets,[[hash,id],[alt,id]]);
 });
 
@@ -139,10 +139,10 @@ test('O mesmo episódio oferece as duas escolhas sem duplicar o arquivo em cada 
   assert.equal(leg.length,1);
   assert.deepEqual(s.tickets,[[hash,id],[hash,id]]);
   assert.equal(s.calls.length,1);
-  assert.equal(dub[0].description,'T2 E3 · 1,00 GB\nSelecione o áudio em português do Brasil');
-  assert.equal(leg[0].description,'T2 E3 · 1,00 GB\nSelecione inglês e legenda em português');
-  for(const [mode,list,name] of [['dub',dub,'Dublado'],['leg',leg,'Legendado']]){
-    assert.equal(list[0].name,'Ideal • '+name+'\n1080p • TorBox');
+  assert.equal(dub[0].description,'🎬 T2 E3 · 💾 1,00 GB\n🔊 Selecione o áudio em português do Brasil');
+  assert.equal(leg[0].description,'🎬 T2 E3 · 💾 1,00 GB\n🔊 Selecione inglês e legenda em português');
+  for(const [mode,list,name] of [['dub',dub,'🇧🇷 Dublado'],['leg',leg,'🌎 Legendado']]){
+    assert.equal(list[0].name,'Ideal • '+name+'\n1080p • ⚡ TorBox');
     assert.equal(list[0].behaviorHints.bingeGroup,'ideal-'+mode+'-1080-dual-torbox');
     for(const change of [{allowDual:false},{ceiling:720}])
       assert.deepEqual(await s.resolve('series',id,{...prefs,mode,...change}),[]);

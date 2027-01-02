@@ -24,7 +24,7 @@ test('Uma pista de idioma nunca é tratada como faixa verificada',async()=>{
   const get=lookup();
   const [card]=await get('series',id,prefs);
   assert.match(card.name,/Inglês provável/);
-  assert.equal(card.description,'T2 E3 · 1,00 GB');
+  assert.equal(card.description,'🎬 T2 E3 · 💾 1,00 GB');
   assert.doesNotMatch(card.description,/fonte|seed|Knaben|P2P|Dual|Faixas/);
   assert.ok(!card.title&&!card.infoHash&&!card.behaviorHints.bingeGroup);
   for(const mode of ['leg','dub'])assert.deepEqual(await get('series',id,{...prefs,mode}),[]);
@@ -39,7 +39,7 @@ test('O idioma lido vem primeiro e substitui o palpite, mesmo em resolução men
   const list=streams([high,entry],store);
   assert.match(list[0].name,/Inglês\n1080p/);
   assert.match(list[1].name,/Inglês provável/);
-  assert.match(list[0].description,/^Sugestão/);
+  assert.match(list[0].description,/^⭐ Sugestão/);
   assert.doesNotMatch(list[1].description,/Sugestão/);
   assert.doesNotMatch(list[0].description,/\bEN\b|duplo|provável/);
   store.store(hash,id,{audio:['pt-BR','en'],subtitles:['pt']});

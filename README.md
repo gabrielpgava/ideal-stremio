@@ -13,6 +13,8 @@ Escolha entre **🎙️ Dublado** e **💬 Legendado** na ficha do filme ou da s
 | 🎙️ Com áudio em português | Ideal • Dublado |
 | 💬 Com legendas em português | Ideal • Legendado |
 
+Em **📺 Resoluções e tamanho**, toque na resolução para ativá-la ou desativá-la. Use **−** e **+** ou digite a quantidade por idioma. O padrão é três opções por resolução. **∞** remove o limite daquela linha. Em **Mais resoluções**, você pode incluir vídeos sem resolução informada. Eles podem ser 4K mesmo com o 4K desmarcado.
+
 Depois da instalação, use o favorito para mudar a qualidade ou a aparência. As próximas buscas usam os ajustes salvos. Se mudar a ordem ou a seleção dos catálogos, reinstale os addons para atualizar as fileiras. Em **Segurança dos links**, você pode desativar os endereços de instalação e gerar novos.
 
 Se o vídeo tiver duas faixas, escolha o áudio e a legenda no player.
